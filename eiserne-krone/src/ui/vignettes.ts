@@ -1,3 +1,4 @@
+import { assetUrl } from '../rendering/sprites';
 // Kleine Federzeichnungen für Briefe und Ereignisse (eigene SVGs, Tinte auf Pergament) und das Wachssiegel.
 const INK = '#3a2614';
 
@@ -25,8 +26,10 @@ export function vignetteSvg(category: string): string {
   return `<svg class="vignette" viewBox="0 0 400 96" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="opacity:.8">${SCENES[category] ?? SCENES.Politik}</svg>`;
 }
 
-export const WAX_SEAL = `<svg class="waxseal" viewBox="0 0 60 60" aria-hidden="true">
+export const WAX_SEAL_VECTOR = `<svg class="waxseal" viewBox="0 0 60 60" aria-hidden="true">
   <path d="M30 3c6 0 8 4 13 5s9 6 10 11 5 7 4 12-2 9-6 12-5 9-10 10-8 5-11 4-9-2-13-5-8-5-10-10-4-8-3-13 3-9 6-12 6-9 11-10 4-4 9-4z" fill="#7a231e"/>
   <circle cx="30" cy="30" r="17" fill="#8e2c25" stroke="#4e1512" stroke-width="2"/>
   <path d="M19 36l3-13 6 6 2-9 2 9 6-6 3 13z" fill="#5e1814"/><circle cx="25" cy="22" r="4" fill="rgba(255,200,180,.25)"/>
 </svg>`;
+
+export const WAX_SEAL = `<img class="waxseal" src="${assetUrl('ui/seal')}" alt="" aria-hidden="true">`;

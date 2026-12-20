@@ -61,3 +61,7 @@ Burg auf Berg im Nebel, oberes Drittel ruhig für den Schriftzug. Ziel: `assets/
 
 ## 11 Kartenrand und Kanzler – Einzelbilder
 Kartenrahmen-Ecken, Kompassrose, Kanzler-Porträt. Ziel: `assets/ui/`, `assets/portraits/chancellor.png`.
+
+## Eingebaut (0.4.0)
+Blätter 1–8 und 10 liegen in `art-src/`, `python3 tools/slice_assets.py` erzeugt daraus `public/assets/` (96 WebP, ca. 2 MB).
+Ereignisbilder (Prompt 9) fehlen noch.

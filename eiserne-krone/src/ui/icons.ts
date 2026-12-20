@@ -1,3 +1,4 @@
+import { assetUrl } from '../rendering/sprites';
 // Eigene, gezeichnete Symbole (keine Emojis). viewBox 0 0 24 24 bzw. 0 0 48 48 für Bildkarten.
 const G = '#d4ba7d';
 const D = '#2a2116';
@@ -44,10 +45,20 @@ const BIG: Record<string, string> = {
   light_cavalry: `<path d="M8 40l4-14c2-6 8-10 16-10l6-6 4 2-2 6 4 6-4 2-4-4c-2 4-4 6-8 8l2 10h-4l-2-8-6 2-2 6z" fill="${G}"/>`,
 };
 
+/** Gemalte Symbole (public/assets/icons) für Ressourcen und Werte; Linien-Symbole für die Navigation bleiben SVG. */
+const PAINTED_ICONS = new Set(['gold', 'food', 'wood', 'stone', 'iron', 'prestige', 'stability', 'people', 'hourglass']);
+const PAINTED_BIG: Record<string, string> = {
+  farm: 'buildings/farm', lumber_camp: 'buildings/lumber_camp', quarry: 'buildings/quarry', iron_mine: 'buildings/iron_mine',
+  fishery: 'buildings/fishery', market: 'buildings/market', barracks: 'buildings/barracks', town_hall: 'buildings/town_hall',
+  militia: 'units/militia', spearmen: 'units/spearmen', archers: 'units/archers', light_cavalry: 'units/light_cavalry',
+};
+
 export function icon(name: string, cls = ''): string {
+  if (PAINTED_ICONS.has(name)) return `<img src="${assetUrl(`icons/${name}`)}" class="ico ${cls}" alt="" aria-hidden="true">`;
   return `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${P[name] ?? ''}</svg>`;
 }
 
 export function bigIcon(name: string, cls = 'bigicon'): string {
+  if (PAINTED_BIG[name]) return `<img src="${assetUrl(PAINTED_BIG[name])}" class="${cls}" alt="" aria-hidden="true">`;
   return `<svg viewBox="0 0 48 48" class="${cls}" aria-hidden="true">${BIG[name] ?? ''}</svg>`;
 }

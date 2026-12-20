@@ -7,6 +7,7 @@ import { TERRAIN, isWater } from '../data/terrain';
 import { visibleTiles } from '../simulation/visibility';
 import { drawBuildingMark, drawSettlement, drawTerrainGlyph, jitter } from './glyphs';
 import { fxRandom } from '../core/rng';
+import { TERRAIN_SPRITES, onSpritesLoaded, preloadMap, sprite } from './sprites';
 
 export type MapMode = 'political' | 'terrain' | 'resources';
 export const S = 36; // Hex-Radius in Weltpixeln
@@ -35,6 +36,74 @@ export class MapRenderer {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
+    preloadMap();
+    this.unsub = onSpritesLoaded(() => { this.cache = null; this.requestDraw(); });
+  }
+
+  private unsub: (() => void) | null = null;
+
+  dispose(): void { this.unsub?.(); }
+
+  /** Sind alle Geländebilder geladen? Dann wird die gemalte Karte gezeichnet. */
+  private painted(): boolean {
+    return TERRAIN_SPRITES.every((n) => sprite(`terrain/${n}`));
+  }
+
+  private drawPaintedTerrain(ctx: CanvasRenderingContext2D): void {
+    const st = this.state!;
+    const ws = this.worldSize();
+    ctx.fillStyle = '#0f1a22';
+    ctx.fillRect(0, 0, ws.w, ws.h);
+    const water = (i: number) => i < 0 || isWater(st.tiles[i].terrain);
+    const w = S * Math.sqrt(3) * 1.05;
+    const h = S * 2 * 1.05;
+    const draw = (index: number, name: string) => {
+      const img = sprite(`terrain/${name}`)!;
+      const c = this.center(index);
+      ctx.drawImage(img, c.x - w / 2, c.y - h / 2, w, h);
+    };
+    // erst Wasser, dann Land (Land überdeckt die Ränder)
+    for (const t of st.tiles) {
+      if (!isWater(t.terrain)) continue;
+      const nearLand = [0, 1, 2, 3, 4, 5].some((e) => !water(this.edgeNeighbor(t.index, e)));
+      draw(t.index, t.terrain === 'lake' ? 'lake' : nearLand ? 'shallows' : 'sea');
+    }
+    for (const t of st.tiles) {
+      if (isWater(t.terrain)) continue;
+      draw(t.index, t.terrain);
+    }
+    // Flüsse über den Kacheln
+    ctx.lineCap = 'round';
+    for (const [lw, col] of [[S * 0.2, 'rgba(18,28,34,0.7)'], [S * 0.12, 'rgba(70,105,125,0.95)']] as const) {
+      ctx.strokeStyle = col; ctx.lineWidth = lw;
+      for (const t of st.tiles) {
+        if (!t.river) continue;
+        const a = this.center(t.index);
+        for (const d of AXIAL_DIRECTIONS) {
+          const n = indexOf(st.world, t.q + d.q, t.r + d.r);
+          if (n < 0) continue;
+          const nt = st.tiles[n];
+          if ((nt.river && n > t.index) || (isWater(nt.terrain) && nt.height < t.height)) {
+            const b = this.center(n);
+            const end = isWater(nt.terrain) ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : b;
+            const mx = (a.x + end.x) / 2 + (jitter(t.index, n) - 0.5) * S * 0.5;
+            const my = (a.y + end.y) / 2 + (jitter(n, t.index) - 0.5) * S * 0.5;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, end.x, end.y); ctx.stroke();
+          }
+        }
+      }
+    }
+    // dezente dunkle Küstenkante
+    for (const t of st.tiles) {
+      if (isWater(t.terrain)) continue;
+      const c = this.center(t.index);
+      const pts = hexCorners(c.x, c.y, S);
+      for (let e = 0; e < 6; e++) {
+        if (!water(this.edgeNeighbor(t.index, e))) continue;
+        ctx.strokeStyle = 'rgba(20,14,8,0.45)'; ctx.lineWidth = S * 0.05;
+        ctx.beginPath(); ctx.moveTo(pts[e][0], pts[e][1]); ctx.lineTo(pts[(e + 1) % 6][0], pts[(e + 1) % 6][1]); ctx.stroke();
+      }
+    }
   }
 
   worldSize(): { w: number; h: number } {
@@ -140,7 +209,8 @@ export class MapRenderer {
     c.height = Math.ceil(ws.h * scale);
     const ctx = c.getContext('2d')!;
     ctx.scale(scale, scale);
-    this.drawTerrain(ctx, true);
+    if (this.painted()) this.drawPaintedTerrain(ctx);
+    else this.drawTerrain(ctx, true);
     this.cache = { canvas: c, scale };
   }
 
@@ -374,7 +444,15 @@ export class MapRenderer {
       if (!inView(p.seatTile) || !this.explored.has(p.seatTile)) continue;
       const c = this.center(p.seatTile);
       const owner = p.ownerId ? st.realms[p.ownerId] : null;
-      drawSettlement(ctx, c.x, c.y, S, p.population, !!owner && owner.capitalProvinceId === p.id, owner ? owner.color : null);
+      const capital = !!owner && owner.capitalProvinceId === p.id;
+      const name = p.siege ? 'besieged' : capital ? 'capital' : p.fortLevel > 0 ? 'fortress'
+        : p.population < 150 ? 'hamlet' : p.population < 400 ? 'village' : p.population < 900 ? 'town' : 'city';
+      const img = sprite(`settlements/${name}`);
+      if (img) {
+        const w = S * (capital || name === 'city' ? 1.9 : name === 'hamlet' ? 1.25 : 1.55);
+        const h = w * img.height / img.width;
+        ctx.drawImage(img, c.x - w / 2, c.y + S * 0.45 - h, w, h);
+      } else drawSettlement(ctx, c.x, c.y, S, p.population, capital, owner ? owner.color : null);
       if (p.siege) { ctx.strokeStyle = '#c0392b'; ctx.lineWidth = S * 0.06; ctx.setLineDash([S * 0.12, S * 0.08]); ctx.beginPath(); ctx.arc(c.x, c.y, S * 0.7, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
     }
     if (z >= 0.7) {
@@ -383,7 +461,17 @@ export class MapRenderer {
         const prov = st.provinces[b.provinceId];
         if (b.tile === prov.seatTile) continue;
         const c = this.center(b.tile);
-        drawBuildingMark(ctx, b.type, c.x, c.y + S * 0.42, S, b.buildMonthsLeft > 0 && !b.upgrading);
+        const img = sprite(`buildings/${b.type}`);
+        const building = b.buildMonthsLeft > 0 && !b.upgrading;
+        if (img) {
+          const w = S * 1.25;
+          const h = w * img.height / img.width;
+          ctx.save();
+          if (building) ctx.globalAlpha = 0.55;
+          ctx.drawImage(img, c.x - w / 2, c.y + S * 0.5 - h, w, h);
+          ctx.restore();
+          if (building) drawBuildingMark(ctx, b.type, c.x + S * 0.45, c.y + S * 0.35, S * 0.8, true);
+        } else drawBuildingMark(ctx, b.type, c.x, c.y + S * 0.42, S, building);
       }
     }
     // 5. Nebel des Krieges: dunkle Wolken mit weichem Rand und hellen Schwaden statt Kästchen
@@ -441,8 +529,20 @@ export class MapRenderer {
       const c = this.center(tile);
       ids.forEach((id, k) => {
         const a = st.armies[id];
-        const x = c.x + (k - (ids.length - 1) / 2) * S * 0.62;
-        this.drawArmy(ctx, x, c.y - S * 0.42, st.realms[a.ownerId].color, armySize(a), id === this.sel.armyId);
+        const onSeat = !!st.tiles[tile].provinceId && st.provinces[st.tiles[tile].provinceId!].seatTile === tile;
+        const x = c.x + (k - (ids.length - 1) / 2) * S * 0.75 + (onSeat ? S * 0.62 : 0);
+        const kind = a.path.length ? 'march' : (['light_cavalry', 'spearmen', 'archers', 'militia'] as const).reduce((m, u) => (a.units[u] > a.units[m] ? u : m), 'militia' as 'light_cavalry' | 'spearmen' | 'archers' | 'militia');
+        const img = sprite(`units/${kind}`);
+        if (img) {
+          const w = S * (onSeat ? 0.95 : 1.15);
+          const h = w * img.height / img.width;
+          if (id === this.sel.armyId) {
+            ctx.strokeStyle = '#f2dc9b'; ctx.lineWidth = S * 0.06;
+            ctx.beginPath(); ctx.ellipse(x, c.y - S * 0.05, w * 0.52, w * 0.22, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.drawImage(img, x - w / 2, c.y + (onSeat ? S * 0.55 : -S * 0.1) - h, w, h);
+          this.drawArmy(ctx, x + w * 0.38, c.y + (onSeat ? -S * 0.3 : -S * 0.85), st.realms[a.ownerId].color, armySize(a), id === this.sel.armyId);
+        } else this.drawArmy(ctx, x, c.y - S * 0.42, st.realms[a.ownerId].color, armySize(a), id === this.sel.armyId);
       });
     }
     // 8. Beschriftungen nach Zoomstufe

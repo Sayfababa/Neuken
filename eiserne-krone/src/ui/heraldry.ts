@@ -1,6 +1,7 @@
 // Prozedurale Wappen: Schild in Reichsfarbe mit goldener Wappenfigur (eigene Pfade).
 import type { HeraldryCharge } from '../data/kingdoms';
 import { esc } from './dom';
+import { assetUrl } from '../rendering/sprites';
 
 const CHARGES: Record<HeraldryCharge, string> = {
   raven: 'M30 62c6-14 18-22 30-22l10-6 6 4-8 4c4 6 2 16-6 22l6 14h-6l-6-10c-8 2-18 0-26-6z',
@@ -17,7 +18,12 @@ const CHARGES: Record<HeraldryCharge, string> = {
 
 export const SHIELD_PATH = 'M10 8h80v38c0 26-20 40-40 48C30 86 10 72 10 46z';
 
-export function crestSvg(charge: HeraldryCharge, color: string, cls = 'crest'): string {
+/** Gemaltes Wappen (public/assets/heraldry); Farbe gehört fest zum Königreich. */
+export function crestSvg(charge: HeraldryCharge, _color: string, cls = 'crest'): string {
+  return `<img src="${assetUrl(`heraldry/${charge}`)}" class="${esc(cls || 'crest')}" alt="" aria-hidden="true">`;
+}
+
+export function crestVector(charge: HeraldryCharge, color: string, cls = 'crest'): string {
   return `<svg viewBox="0 0 100 100" class="${esc(cls)}" aria-hidden="true">
     <path d="${SHIELD_PATH}" fill="${esc(color)}" stroke="#d4ba7d" stroke-width="4"/>
     <path d="M14 12h72v34c0 23-18 36-36 43-18-7-36-20-36-43z" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="2"/>

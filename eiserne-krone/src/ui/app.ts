@@ -13,6 +13,7 @@ import { confirmDialog, el, esc, modal, toast } from './dom';
 import { Game } from './game';
 import { applyPrefs, loadPrefs, savePrefs } from './prefs';
 import { MENU_SCENE } from './scene';
+import { assetUrl } from '../rendering/sprites';
 import { showNewGame } from './newgame';
 import { costText } from './sheet';
 
@@ -51,7 +52,7 @@ export class App {
   async mainMenu(): Promise<void> {
     this.leaveGame();
     const latest = await latestSave().catch(() => null);
-    const menu = el('div', 'menu', `${MENU_SCENE}<div class="title"><h1>Eiserne Krone</h1><p>Könige sterben. Dynastien überdauern.</p></div>
+    const menu = el('div', 'menu', `<img class="titlebg" src="${assetUrl('backgrounds/title')}" alt="">${MENU_SCENE}<div class="title"><h1>Eiserne Krone</h1><p>Könige sterben. Dynastien überdauern.</p></div>
       <nav>
         <button class="primary" data-act="new">Neues Spiel</button>
         ${latest ? `<button data-act="continue">Fortsetzen <small>– ${esc(latest.realm)}, ${esc(latest.date)}</small></button>` : ''}
