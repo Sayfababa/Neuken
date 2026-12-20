@@ -43,7 +43,9 @@ describe('Weltgeneration', () => {
           // nicht sofort kollabierend: Gold positiv, Nahrung reicht mehrere Monate
           const bal = realmBalance(st, realm.id);
           expect(bal.net.gold).toBeGreaterThan(0);
-          expect(realm.resources.food + bal.net.food * 12).toBeGreaterThan(0);
+          let yearFood = 0;
+          for (let m = 0; m < 12; m++) yearFood += realmBalance(st, realm.id, m).net.food;
+          expect(realm.resources.food + yearFood).toBeGreaterThan(0); // erstes Jahr ohne Zubau überlebbar
         }
       }
     });

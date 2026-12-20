@@ -28,7 +28,7 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     id: 'farm', name: 'Bauernhof', category: 'economy', urban: false,
     description: 'Ackerbau und Viehzucht. Stark von Jahreszeit, Boden und Flüssen abhängig.',
     cost: { gold: 60, wood: 40 }, buildMonths: 2, upkeepGold: 1, workers: 40,
-    output: { food: 40 }, seasonProfile: 'agriculture',
+    output: { food: 30 }, seasonProfile: 'agriculture', // Spec-Startwert 40; vom Auftraggeber auf 30 gesenkt
     terrain: { farmland: 1.2, grassland: 1.0, hills: 0.6, swamp: 0.4 }, riverBonus: 0.2,
     maxLevel: 3, upgradeCostFactor: 1.6,
   },
