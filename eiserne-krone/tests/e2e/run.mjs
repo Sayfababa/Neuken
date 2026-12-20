@@ -99,7 +99,7 @@ async function flow(width, height, tag) {
   check(`${tag}: Invarianten`, inv.length === 0, inv.slice(0, 2).join('; '));
   await page.screenshot({ path: join(out, `${tag}-5-after.png`) });
   // Panels
-  for (const t of ['economy', 'war', 'chronicle']) {
+  for (const t of ['dynasty', 'economy', 'war']) {
     await page.click(`.nav [data-tab=${t}]`);
     await page.waitForTimeout(80);
     await page.screenshot({ path: join(out, `${tag}-6-${t}.png`) });
@@ -124,7 +124,87 @@ async function flow(width, height, tag) {
   await ctx.close();
 }
 
+async function dynastyFlow() {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(url);
+  await page.click('[data-act=new]');
+  await page.fill('#ng-age', '44');
+  await page.fill('#ng-seed', 'e2e-dynastie');
+  await page.click('[data-act=trait][data-t=brave]');
+  await page.click('[data-act=start]');
+  await page.waitForSelector('.topbar .res');
+  await page.click('.nav [data-tab=dynasty]');
+  await page.waitForSelector('.panel [data-act=dsub]');
+  let s = await page.evaluate(() => window.__ek.state());
+  const ruler0 = s.characters[s.realms.k1.rulerId];
+  check('dynastie: Herrscher mit gewählten Merkmalen', ruler0.traits.includes('brave'), ruler0.traits.join(','));
+  check('dynastie: Familie erzeugt', !!ruler0.spouseId && ruler0.childIds.length > 0, `${ruler0.childIds.length} Kinder`);
+  await page.screenshot({ path: join(out, 'dyn-1-haus.png') });
+  await page.locator('.panel [data-act=ambition]').first().click();
+  s = await page.evaluate(() => window.__ek.state());
+  check('dynastie: Ambition gewählt', !!s.characters[s.realms.k1.rulerId].ambition);
+  await page.click('.panel [data-act=dsub][data-s=tree]');
+  await page.waitForSelector('.tree svg');
+  await page.screenshot({ path: join(out, 'dyn-2-stammbaum.png') });
+  await page.locator('.tree g[data-act=profile]').first().click();
+  await page.waitForSelector('.modal h2');
+  await page.screenshot({ path: join(out, 'dyn-3-profil.png') });
+  check('dynastie: Profil öffnet', (await page.textContent('.modal h2')).length > 0);
+  await page.click('.modal [data-act=close]');
+  await page.click('.panel [data-act=dsub][data-s=house]');
+  const marry = page.locator('.panel [data-act=marry-open]');
+  if (await marry.count()) {
+    await marry.first().click();
+    await page.waitForSelector('.modal');
+    await page.screenshot({ path: join(out, 'dyn-4-heirat.png') });
+    const btn = page.locator('.modal [data-act=marry]:not([disabled])');
+    if (await btn.count()) {
+      await btn.first().click();
+      if (await page.locator('.modal [data-act=ok]').count()) await page.click('.modal [data-act=ok]');
+      const st2 = await page.evaluate(() => window.__ek.state());
+      check('dynastie: Heirat geschlossen', st2.chronicle.some((c) => c.text.includes(' heiratete ')));
+    }
+    else await page.click('.modal [data-act=close]');
+  }
+  // Abnahme Phase 2: Herrscher stirbt → Nachfolger → weiterspielen, speichern, laden
+  const line = await page.evaluate(() => window.__ek.state().realms.k1.rulerId);
+  await page.evaluate(() => window.__ek.killRuler());
+  s = await page.evaluate(() => window.__ek.state());
+  const heir = s.characters[s.realms.k1.rulerId];
+  check('dynastie: Nachfolger übernimmt', heir.id !== line && heir.alive && heir.dynastyId === ruler0.dynastyId, `${heir.firstName}, Regent: ${s.realms.k1.regentId ?? '–'}`);
+  await page.click('.nav [data-tab=realm]');
+  for (let i = 0; i < 6; i++) {
+    const opt = page.locator('.modal [data-act=opt]:not([disabled])');
+    if (await opt.count()) { await opt.first().click(); continue; }
+    await page.click('[data-act=next]');
+    await page.waitForTimeout(100);
+  }
+  const inv = await page.evaluate(() => window.__ek.invariants());
+  check('dynastie: Invarianten nach Herrscherwechsel', inv.length === 0, inv.slice(0, 2).join('; '));
+  await page.click('.nav [data-tab=dynasty]');
+  await page.click('.panel [data-act=dsub][data-s=chronicle]');
+  const chron = await page.textContent('.panel');
+  check('dynastie: Chronik verzeichnet Thronwechsel', /bestieg/.test(chron));
+  await page.screenshot({ path: join(out, 'dyn-5-chronik.png') });
+  await page.click('[data-act=menu]');
+  await page.click('[data-act=save2]');
+  await page.waitForTimeout(200);
+  await page.reload();
+  await page.click('[data-act=load]');
+  await page.click('[data-act=load][data-slot=slot2]');
+  await page.waitForSelector('.topbar .res');
+  const s3 = await page.evaluate(() => window.__ek.state());
+  check('dynastie: Laden mit neuem Herrscher', s3.realms.k1.rulerId === heir.id);
+  check('dynastie: keine Konsolenfehler', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 try {
+  await dynastyFlow();
   await flow(390, 844, 'iphone13');
   await flow(375, 667, 'iphoneSE');
   await flow(430, 932, 'iphoneMax');

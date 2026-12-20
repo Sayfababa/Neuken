@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 0.2.0 – 20.12.2026 – Phase 2 (Dynastische Identität)
+- Balancing: Bauernhof-Grundertrag 40 → 30 (Entscheidung Auftraggeber).
+- Charaktermodell: Eltern, Ehepartner, Kinder, Hof, Gesundheit, 18 Persönlichkeitsmerkmale mit Wirkung, 4 Fähigkeiten
+  (neu: Bildung), Erziehungsschwerpunkt, Ambition, Erinnerungen mit Verblassen, Herrschaften mit Errungenschaften, Beinamen.
+- Lebenszyklus: Alterung, Gesundheit, Geburten, Sterblichkeit nach Alter, Volljährigkeit mit Erziehungsabschluss, Hofadel.
+- Erbfolge: Erstgeburtsrecht, Jüngstenrecht, Wahlmonarchie; Regentschaft; übergangene Geschwister mit Groll; Erlöschen
+  (Spieler: Spielende; KI: neues Haus); Nachrufe in der Chronik.
+- Heirat (eigener Hofadel oder fremde Herrscherhäuser mit nachvollziehbarer Annahme), Ambitionen (8), Ereignisse
+  „Der Anspruch eines Geschwisters“ und „Die Frage der Erbfolge“.
+- KI: Erziehung, jährliche Heiratspolitik, Ambitionen, Merkmale beeinflussen Kriegsneigung, Heiratsbande dämpfen Kriege.
+- Oberfläche: Navigationspunkt „Dynastie“ (Haus, Stammbaum, Chronik), Profile, Heiratsdialog, Neues Spiel mit Merkmalen,
+  Bildung und Erbgesetz; vorläufige prozedurale Porträts.
+- Spielstand Version 2 mit Migration von Version 1 (getestet mit echtem Version-1-Spielstand).
+- Fehlerbehebungen: Wappen in Listen zu groß; Ereignis „Bewährter Hauptmann“ konnte bei leerer Kasse blockieren;
+  untergegangene Reiche hinterließen blockierende Ereignisse.
+
 ## 0.1.0 – 20.12.2026 – Phase 0 + Phase 1 (Vertical Slice)
 - Projektgrundlage: Vite, TypeScript (strict), Vitest, Playwright-E2E-Skript, Headless-Simulator.
 - Verbindliche Dokumentation (12 Dateien).

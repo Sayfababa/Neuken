@@ -15,7 +15,7 @@ Hauptstadt · 2 Bauernhöfe, 1 Holzfällerlager, 1 Amtshaus (Verwaltungsgebäude
 (z. B. +30 Eisen, +100 Holz, +120 Gold, +150 Nahrung). KI-Reiche starten identisch (keine versteckten Boni).
 
 ## Produktion
-Basis je Stufe und Monat: Bauernhof 40 Nahrung · Holzfällerlager 25 Holz · Steinbruch 20 Stein · Eisenmine 12 Eisen ·
+Basis je Stufe und Monat: Bauernhof 30 Nahrung (Spec 40; Entscheidung Auftraggeber nach Simulation) · Holzfällerlager 25 Holz · Steinbruch 20 Stein · Eisenmine 12 Eisen ·
 Markt 15 Gold · Fischerei 25 Nahrung. Saison Ackerbau: Frühling 1,0 · Sommer 1,2 · Herbst 1,5 · Winter 0,6;
 Fischfang 1,0/1,1/1,0/0,7; Forst Winter 0,8; Bergbau/Markt ohne Saison. Geländefaktoren je Gebäude in `buildings.ts`
 (Fluss +0,2 für Bauernhöfe). Stabilitätsfaktor = clamp(0,7 + Stabilität/250; 0,7; 1,1) → 75 = 1,0.
@@ -59,3 +59,19 @@ Empfängers, ±1,5 je Diplomatiepunkt um 5). Frieden ohne Bedingungen, wenn der 
   0,3 → 0,5. Weitere Goldsenken (Forschung, Ausbau, Gilden, Kredite) kommen mit Phase 4.
 - Frühphase Spieler (Monat 0–12, aus E2E-/Einzelläufen): Gold +15 bis +30/Monat, Nahrung im Winter −6 bis −38/Monat,
   ab Frühling positiv – das Startreich ist lebensfähig, aber nicht üppig.
+
+## Charaktere und Dynastie (Phase 2, `data/dynasty.ts`, `data/traits.ts`)
+Volljährig mit 16, Erziehung ab 6. Jährliche Sterblichkeit: < 5 Jahre 3 %, 5–15 Jahre 0,6 %, Erwachsene
+0,4 % × 2^((Alter − 20)/7,5), max. 60 % (mit 60 Jahren ca. 16 %/Jahr); × (1,5 − Gesundheit/200). Gesundheit
+= 100 − 2,2 je Jahr über 35. Geburten 2 %/Monat je fruchtbarem Paar (Mutter 16–45), ab 4 Kindern ×0,4, Kindbett 1 %.
+Heirat 40 Gold; Auslandsheirat Beziehung +20, Prestige +3 (Hofadel +1); Annahme fremder Höfe ab Wert −5
+(Beziehung + 2 × (Diplomatie − 5) + Prestige/5 (max. 10) + 15 bei regierendem Bräutigam/regierender Braut − 100 im Krieg).
+Thronwechsel: Stabilität −5; Legitimität siehe GAME_DESIGN; Legitimität +1/Jahr (Fromm +1), Obergrenze 90.
+Regentschaft: Stabilitätsziel −3. Ambitionen: Prestige +10 … +20, Legitimität +3 … +10; Wechsel kostet 5 Prestige.
+Merkmalswirkungen: Steuern −5 … +8 %, Stabilitätsziel −3 … +3, Feldherr −5 … +5 %, Diplomatie/Verwaltung/Bildung +1 … +2,
+Prestige/Legitimität +1/Jahr, KI-Kriegsneigung ×0,75 … ×1,25.
+
+### Erkenntnisse Phase 2 (Simulation, tatsächlich gemessen)
+- Mit Bauernhof 30 sinken die Nahrungsvorräte deutlich; die KI baut mehr Höfe. In 2 von 4 Läufen über 50 Jahre traten
+  Hungerphasen bei einzelnen KI-Reichen auf (109 bzw. 162 Reich-Monate) – saisonaler Druck ist jetzt spürbar.
+- 50 Jahre: 6–8 Thronwechsel (bei 4 Reichen), 1–2 Regentschaften, 53–81 Hochzeiten, keine Datenfehler.

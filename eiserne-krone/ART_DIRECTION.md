@@ -17,7 +17,8 @@ License), damit das Spiel offline funktioniert. Fließtext 16 px (Einstellung �
   Repository nicht. Sobald er geliefert wird, wird die Oberfläche daran ausgerichtet.
 - Alle Grafiken sind **vorläufige, eigene, prozedurale Zeichnungen** (Code, keine Bilddateien):
   Titelbild (SVG, Burg im Nebel), Geländesymbole, Siedlungen, Gebäudemarken, Armeeschilde (Canvas),
-  10 Wappenfiguren (SVG-Pfade), Ressourcen- und Navigationssymbole (SVG).
+  10 Wappenfiguren (SVG-Pfade), Ressourcen- und Navigationssymbole (SVG), **Porträts als schlichte Platzhalter-Büsten**
+  (Haar-/Hautton aus der Charakter-ID, Bart, Krone, Kleidung in Reichsfarbe, Graustufen für Verstorbene).
 - **Fehlen** (Phase 7): gemalte Terrain-Kacheln, Herrscherporträts, Burg-/Stadtillustrationen, Ereignisillustrationen,
   hochwertige UI-Rahmen/Texturen, Audio.
 

@@ -5,6 +5,9 @@ import { BALANCE } from '../data/balance';
 import { BUILDINGS } from '../data/buildings';
 import { PEACE_OFFER_ID } from '../data/events';
 import { runAi } from '../ai/ai';
+import { effectiveSkill, governing, traitSum } from '../characters/family';
+import { characterPhase, comingOfAge } from '../characters/lifecycle';
+import { currentReign, updateRegency } from '../characters/succession';
 import { allocateAll, allocateProvince } from '../economy/labor';
 import { bookMonth } from '../economy/production';
 import { recoverMarket } from '../economy/trade';
@@ -46,6 +49,8 @@ function constructionPhase(state: GameState): void {
     b.buildMonthsLeft -= 1;
     if (b.buildMonthsLeft > 0) continue;
     if (b.upgrading) { b.level += 1; b.upgrading = false; }
+    const rg = currentReign(state, b.realmId);
+    if (rg) rg.buildingsBuilt++;
     b.paid = { gold: 0, food: 0, wood: 0, stone: 0, iron: 0 };
     const realm = state.realms[b.realmId];
     allocateProvince(state, state.provinces[b.provinceId], realm.laborMode);
@@ -81,8 +86,10 @@ function populationPhase(state: GameState): void {
 }
 
 function stabilityTarget(state: GameState, realm: Realm): number {
-  const admin = state.characters[realm.rulerId].skills.administration;
-  let t = S.base + (admin - 5) * S.perAdminPoint + (realm.legitimacy - 50) * S.legitimacyWeight - 3;
+  const g = governing(state, realm);
+  const admin = effectiveSkill(g, 'administration');
+  let t = S.base + (admin - 5) * S.perAdminPoint + (realm.legitimacy - 50) * S.legitimacyWeight - 3 + traitSum(g, 'stability');
+  if (realm.regentId) t -= 3; // Regentschaft schwächt die Krone
   if (realm.foodShortage > 0) t -= S.shortagePenalty;
   for (const w of realmWars(state, realm.id)) t -= (w.weariness[realm.id] ?? 0) * S.warWearinessWeight;
   t -= ownedProvinces(state, realm.id).filter((p) => p.integration < 50).length * S.unintegratedPenalty;
@@ -148,7 +155,8 @@ export function advanceTurn(state: GameState): TurnResult {
   // 10. Forschung: im Prototyp nicht vorhanden.
   // 11. Bevölkerung
   populationPhase(state);
-  // 12./13. Charaktere altern über das Geburtsjahr; Tod und Erbfolge folgen in Phase 2.
+  // 12./13. Charaktere: Alterung, Geburten, Tod, Erbfolge, Regentschaft, Ambitionen
+  characterPhase(state);
   // 14. Politik
   checkElimination(state);
   politicsPhase(state);
@@ -158,13 +166,17 @@ export function advanceTurn(state: GameState): TurnResult {
   const stops = victoryPhase(state);
   // 17. Chronik wird in den Phasen fortgeschrieben. 18. Autosave übernimmt die Oberfläche.
   state.turn += 1;
+  // Mündigkeit gilt ab dem neuen Monat: Regentschaften sofort nachführen
+  comingOfAge(state);
+  for (const realm of sortedRealms(state)) if (realm.alive) updateRegency(state, realm);
   allocateAll(state); // Arbeitskräfte nach Bevölkerungsänderungen konsistent halten
   updateExplored(state);
   const pid = state.playerRealmId;
   for (const n of state.notices.slice(noticeStart)) {
-    if (n.realmId === pid && (n.kind === 'war' || n.kind === 'battle')) stops.push(n.text);
+    if (n.realmId === pid && (n.kind === 'war' || n.kind === 'battle' || (n.kind === 'dynasty' && /tot|erloschen|herrscht nun/.test(n.text)))) stops.push(n.text);
   }
   if (playerPending(state).length > 0) stops.push('Eine Entscheidung wartet.');
+  if (state.victory.defeated && state.victory.reason && !stops.includes(state.victory.reason)) stops.push(state.victory.reason);
   if (state.realms[pid].foodShortage > 0 && shortageBefore === 0) stops.push('Nahrungsmangel!');
   return { ok: true, stops };
 }

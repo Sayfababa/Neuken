@@ -1,7 +1,7 @@
 // Deterministischer, serialisierbarer Zufallsgenerator (mulberry32).
 // Jeder Strom besitzt einen eigenen 32-Bit-Zustand, der im GameState gespeichert wird.
 
-export type RngStream = 'world' | 'combat' | 'events' | 'ai' | 'misc';
+export type RngStream = 'world' | 'combat' | 'events' | 'ai' | 'misc' | 'characters';
 export type RngState = Record<RngStream, number>;
 
 export function hashString(s: string): number {
@@ -16,7 +16,7 @@ export function hashString(s: string): number {
 export function createRngState(seed: string): RngState {
   const base = hashString(seed);
   const mk = (salt: string) => (hashString(salt) ^ base) >>> 0;
-  return { world: mk('world'), combat: mk('combat'), events: mk('events'), ai: mk('ai'), misc: mk('misc') };
+  return { world: mk('world'), combat: mk('combat'), events: mk('events'), ai: mk('ai'), misc: mk('misc'), characters: mk('characters') };
 }
 
 /** Liefert eine Zahl in [0, 1) und schreibt den Folgezustand zurück. */

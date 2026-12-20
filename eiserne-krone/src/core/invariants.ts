@@ -47,10 +47,18 @@ export function checkInvariants(state: GameState): string[] {
   }
   for (const r of Object.values(state.realms)) {
     for (const k of RESOURCE_IDS) if (r.resources[k] < 0 || !Number.isInteger(r.resources[k])) err(`Reich ${r.id}: ungültiger Bestand ${k}=${r.resources[k]}`);
-    if (!state.characters[r.rulerId]) err(`Reich ${r.id}: Herrscher fehlt`);
+    const ruler = state.characters[r.rulerId];
+    if (!ruler) err(`Reich ${r.id}: Herrscher fehlt`);
+    else if (r.alive) {
+      if (!ruler.alive) err(`Reich ${r.id}: Herrscher ist tot`);
+      if (ruler.courtId !== r.id) err(`Reich ${r.id}: Herrscher lebt nicht am eigenen Hof`);
+      const minor = state.turn - ruler.birthTurn < 16 * 12;
+      if (minor && (!r.regentId || !state.characters[r.regentId]?.alive)) err(`Reich ${r.id}: minderjähriger Herrscher ohne Regenten`);
+      if (!minor && r.regentId) err(`Reich ${r.id}: Regent trotz volljährigem Herrscher`);
+    }
     if (r.alive && state.provinces[r.capitalProvinceId]?.ownerId !== r.id) err(`Reich ${r.id}: Hauptstadt gehört nicht dem Reich`);
   }
-  for (const c of Object.values(state.characters)) if (!state.dynasties[c.dynastyId]) err(`Charakter ${c.id}: Dynastie fehlt`);
+  checkFamilies(state, err);
   for (const w of Object.values(state.wars)) {
     if (!state.realms[w.attackerId]?.alive || !state.realms[w.defenderId]?.alive) err(`Krieg ${w.id}: ungültige Partei`);
     if (w.attackerId === w.defenderId) err(`Krieg ${w.id}: gegen sich selbst`);
@@ -59,4 +67,48 @@ export function checkInvariants(state: GameState): string[] {
   for (const e of state.pendingEvents) { if (uids.has(e.uid)) err(`Ereignis ${e.uid} doppelt`); uids.add(e.uid); }
   try { JSON.stringify(state); } catch { err('GameState ist nicht serialisierbar'); }
   return errors;
+}
+
+/** Familienbeziehungen: gültige Eltern, keine Zyklen, mögliche Altersabstände, symmetrische Ehen (Kap. 37). */
+function checkFamilies(state: GameState, err: (m: string) => void): void {
+  const chars = state.characters;
+  const rulers = new Map<string, number>();
+  for (const r of Object.values(state.realms)) if (r.alive) rulers.set(r.rulerId, (rulers.get(r.rulerId) ?? 0) + 1);
+  for (const [id, n] of rulers) if (n > 1) err(`Charakter ${id} herrscht über mehrere Reiche`);
+  for (const c of Object.values(chars)) {
+    if (!state.dynasties[c.dynastyId]) err(`Charakter ${c.id}: Dynastie fehlt`);
+    if (c.courtId && !state.realms[c.courtId]) err(`Charakter ${c.id}: unbekannter Hof`);
+    if (c.alive === (c.deathTurn !== null)) err(`Charakter ${c.id}: Lebensstatus widersprüchlich`);
+    for (const k of Object.values(c.skills)) if (k < 0 || k > 20 || !Number.isInteger(k)) err(`Charakter ${c.id}: Fähigkeit außerhalb 0–20`);
+    for (const [pid, gender] of [[c.fatherId, 'male'], [c.motherId, 'female']] as const) {
+      if (!pid) continue;
+      const p = chars[pid];
+      if (!p) { err(`Charakter ${c.id}: Elternteil ${pid} fehlt`); continue; }
+      if (p.gender !== gender) err(`Charakter ${c.id}: Elternteil ${pid} mit falschem Geschlecht`);
+      if (!p.childIds.includes(c.id)) err(`Charakter ${c.id}: fehlt in der Kinderliste von ${pid}`);
+      if (c.birthTurn - p.birthTurn < 14 * 12) err(`Charakter ${c.id}: Elternteil ${pid} zu jung`);
+      if (p.deathTurn !== null && p.deathTurn < c.birthTurn - (gender === 'male' ? 9 : 0)) err(`Charakter ${c.id}: nach dem Tod von ${pid} geboren`);
+    }
+    for (const k of c.childIds) {
+      const child = chars[k];
+      if (!child || (child.fatherId !== c.id && child.motherId !== c.id)) err(`Charakter ${c.id}: ungültiger Kindverweis ${k}`);
+    }
+    if (c.spouseId) {
+      const sp = chars[c.spouseId];
+      if (!sp) err(`Charakter ${c.id}: Ehepartner fehlt`);
+      else if (c.alive && sp.alive && sp.spouseId !== c.id) err(`Charakter ${c.id}: Ehe nicht beidseitig`);
+      else if (c.alive && c.spouseId && !sp.alive) err(`Charakter ${c.id}: noch mit Verstorbenem verheiratet`);
+    }
+    // Zyklenfreiheit des Stammbaums
+    const seen = new Set<string>();
+    const stack = [c.fatherId, c.motherId].filter((x): x is string => !!x);
+    while (stack.length) {
+      const x = stack.pop()!;
+      if (x === c.id) { err(`Charakter ${c.id}: Zyklus im Stammbaum`); break; }
+      if (seen.has(x) || !chars[x] || seen.size > 500) continue;
+      seen.add(x);
+      if (chars[x].fatherId) stack.push(chars[x].fatherId!);
+      if (chars[x].motherId) stack.push(chars[x].motherId!);
+    }
+  }
 }

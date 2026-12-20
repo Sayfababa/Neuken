@@ -10,8 +10,13 @@ import { applyEventOption, offerPeaceToPlayer } from '../events/engine';
 import { disbandArmy, mergeInto } from '../military/army';
 import { findPath, canEnter } from '../military/pathfinding';
 import { applyPeace, declareWar, evaluatePeace } from '../military/war';
-import { armySize, atWar, getRelation, newId, realmWars, realmsBorder } from './queries';
-import { RESOURCE_IDS, type BuildingType, type GameState, type LaborMode, type Resources, type UnitType } from './types';
+import { addChronicle, armySize, atWar, getRelation, newId, realmWars, realmsBorder } from './queries';
+import { RESOURCE_IDS, type BuildingType, type GameState, type LaborMode, type Resources, type SkillId, type UnitType } from './types';
+import { ageOf, isAdult } from '../characters/family';
+import { checkMarriage, performMarriage } from '../characters/marriage';
+import { startAmbition } from '../characters/lifecycle';
+import { LIFE, SKILL_NAMES } from '../data/dynasty';
+import { ambitionById } from '../data/ambitions';
 import { tileAllows } from '../world/generate';
 
 export type CommandPayload =
@@ -27,7 +32,10 @@ export type CommandPayload =
   | { type: 'DECLARE_WAR'; targetRealmId: string }
   | { type: 'PROPOSE_PEACE'; warId: string; terms: 'white' | 'cede' }
   | { type: 'TRADE_RESOURCE'; resource: TradeGood; amount: number; direction: 'buy' | 'sell' }
-  | { type: 'CHOOSE_EVENT_OPTION'; eventUid: string; optionIndex: number };
+  | { type: 'CHOOSE_EVENT_OPTION'; eventUid: string; optionIndex: number }
+  | { type: 'ARRANGE_MARRIAGE'; characterId: string; spouseId: string }
+  | { type: 'SET_EDUCATION'; characterId: string; focus: SkillId }
+  | { type: 'CHOOSE_AMBITION'; ambitionId: string };
 
 export type Command = CommandPayload & { id: string; actorId: string; turn: number };
 export interface CommandResult { ok: boolean; error?: string; info?: string; reasons?: string[] }
@@ -251,6 +259,35 @@ function execute(state: GameState, c: Command): CommandResult {
     }
     case 'CHOOSE_EVENT_OPTION':
       return applyEventOption(state, c.actorId, c.eventUid, c.optionIndex);
+    case 'ARRANGE_MARRIAGE': {
+      const chk = checkMarriage(state, c.actorId, c.characterId, c.spouseId);
+      if (chk.blocker) return fail(chk.blocker, chk.reasons.length ? chk.reasons : undefined);
+      if (!chk.accept) return fail('Der fremde Hof lehnt die Verbindung ab.', chk.reasons);
+      performMarriage(state, c.actorId, c.characterId, c.spouseId, chk.foreign);
+      const a = state.characters[c.characterId];
+      const b = state.characters[c.spouseId];
+      addChronicle(state, `${a.firstName} (${state.dynasties[a.dynastyId].name}) heiratete ${b.firstName} (${state.dynasties[b.dynastyId].name}).`, chk.foreign ? [c.actorId, chk.foreign] : [c.actorId]);
+      return { ok: true, info: `Die Hochzeit von ${a.firstName} und ${b.firstName} wurde gefeiert.`, reasons: chk.foreign ? chk.reasons : undefined };
+    }
+    case 'SET_EDUCATION': {
+      const ch = state.characters[c.characterId];
+      if (!ch || !ch.alive || ch.courtId !== c.actorId || ch.dynastyId !== state.characters[realm.rulerId].dynastyId) return fail('Nur Kinder des eigenen Hauses an Eurem Hof.');
+      const age = ageOf(state, ch);
+      if (age < LIFE.educationStart || age >= LIFE.adultAge) return fail(`Erziehung ist zwischen ${LIFE.educationStart} und ${LIFE.adultAge - 1} Jahren möglich.`);
+      if (!SKILL_NAMES[c.focus]) return fail('Unbekannter Schwerpunkt.');
+      ch.education = c.focus;
+      return { ok: true, info: `${ch.firstName} wird nun in ${SKILL_NAMES[c.focus]} unterwiesen.` };
+    }
+    case 'CHOOSE_AMBITION': {
+      const ruler = state.characters[realm.rulerId];
+      if (!ambitionById(c.ambitionId)) return fail('Unbekannte Ambition.');
+      if (!isAdult(state, ruler)) return fail('Ein minderjähriger Herrscher verfolgt noch keine Ambitionen.');
+      if (ruler.reigns.some((r) => r.ambitionsDone.includes(c.ambitionId))) return fail('Diese Ambition wurde bereits erfüllt.');
+      if (ruler.ambition?.id === c.ambitionId) return fail('Diese Ambition wird bereits verfolgt.');
+      if (ruler.ambition) realm.prestige = Math.max(0, realm.prestige - 5);
+      startAmbition(state, realm, c.ambitionId);
+      return { ok: true, info: `Neue Ambition: ${ambitionById(c.ambitionId)!.name}.` };
+    }
     default:
       return fail('Unbekannter Befehl.');
   }

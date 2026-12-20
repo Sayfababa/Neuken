@@ -1,7 +1,7 @@
 // Vollbild-Ansichten innerhalb der Spielansicht: Wirtschaft, Krieg & Diplomatie, Chronik.
 import { warBlocker } from '../core/commands';
 import {
-  armySize, compareIds, dateLabel, getRelation, ownedProvinces, playerRealm, realmArmies, realmsBorder, realmWars, rulerName, rulerOf,
+  armySize, compareIds, dateLabel, getRelation, ownedProvinces, playerRealm, realmArmies, realmsBorder, realmWars, rulerName,
 } from '../core/queries';
 import { RESOURCE_IDS, type GameState } from '../core/types';
 import { BALANCE, MONTH_NAMES, SEASON_NAMES } from '../data/balance';
@@ -94,7 +94,7 @@ export function warPanel(st: GameState): string {
       const rel = getRelation(st, realm.id, r.id);
       const k = kingdomById(r.templateId);
       const known = realm.explored.includes(st.provinces[r.capitalProvinceId].seatTile) || realmsBorder(st, realm.id, r.id);
-      return `<div><div class="row" style="flex-wrap:nowrap">${crestSvg(k.charge, r.color, '')}<span><b>${esc(r.name)}</b><br><small>${known ? `${esc(rulerName(st, r))} · ${PERSONALITY_NAMES[r.personality]} · ${ownedProvinces(st, r.id).length} Provinzen` : 'Kaum Kunde über dieses Reich'} · Beziehung ${signed(rel.opinion)}${rel.truceUntil > st.turn ? ` · Waffenstillstand (${rel.truceUntil - st.turn} Mon.)` : ''}</small></span></div>
+      return `<div><div class="row" style="flex-wrap:nowrap">${crestSvg(k.charge, r.color)}<span><b>${esc(r.name)}</b><br><small>${known ? `${esc(rulerName(st, r))} · ${PERSONALITY_NAMES[r.personality]} · ${ownedProvinces(st, r.id).length} Provinzen` : 'Kaum Kunde über dieses Reich'} · Beziehung ${signed(rel.opinion)}${rel.truceUntil > st.turn ? ` · Waffenstillstand (${rel.truceUntil - st.turn} Mon.)` : ''}</small></span></div>
         ${realmWars(st, realm.id).some((w) => enemyOf(w, realm.id) === r.id) ? '<p class="warn">Im Krieg</p>' : `<button data-act="declare" data-id="${r.id}" ${block ? 'disabled' : ''}>Krieg erklären</button>${block ? `<br><span class="blocker">${esc(block)}</span>` : '<br><small>Kriegsziel: Grenzprovinzen erobern. Kostet 5 Stabilität.</small>'}`}</div>`;
     }).join('')}</div></div>
     <div class="card"><h3>Schlachtberichte</h3>${battleReports(st)}</div></div>`;
@@ -114,17 +114,4 @@ function battleReports(st: GameState): string {
       <small>${b.attackerId === pid ? 'Wir griffen an' : 'Wir verteidigten'} mit ${b.attackerId === pid ? b.attackerStart : b.defenderStart} gegen ${b.attackerId === pid ? b.defenderStart : b.attackerStart}. Verluste: ${ourLoss} eigene, ${theirLoss} gegnerische. ${b.phases} Kampfphasen.</small>
       <br><small>Gründe: ${b.factors.map(esc).join(' · ') || 'keine besonderen Umstände'}</small></div>`;
   }).join('')}</div>`;
-}
-
-export function chroniclePanel(st: GameState): string {
-  const pid = st.playerRealmId;
-  const realm = playerRealm(st);
-  const ruler = rulerOf(st, realm);
-  const notes = st.notices.filter((n) => n.realmId === pid).slice(-30).reverse();
-  return `<div class="inner"><h2>Chronik</h2>
-    <div class="card"><div class="row" style="flex-wrap:nowrap">${crestSvg(kingdomById(realm.templateId).charge, realm.color, '')}
-      <span><b>${esc(rulerName(st, realm))}</b> aus dem Hause ${esc(st.dynasties[ruler.dynastyId].name)}<br>
-      <small>Alter ${Math.floor(st.turn / 12) + (1080 - ruler.birthYear)} · Diplomatie ${ruler.skills.diplomacy} · Verwaltung ${ruler.skills.administration} · Militär ${ruler.skills.military}</small></span></div></div>
-    <div class="card chron"><h3>Geschichte der Welt</h3>${st.chronicle.slice(-40).reverse().map((c) => `<p>${esc(c.text)}<small>${dateLabel(c.turn, MONTH_NAMES)}</small></p>`).join('')}</div>
-    <div class="card chron"><h3>Meldungen</h3>${notes.map((n) => `<p class="${n.kind === 'warning' ? 'warn' : ''}">${esc(n.text)}<small>${dateLabel(n.turn, MONTH_NAMES)}</small></p>`).join('') || '<p class="muted">Keine Meldungen.</p>'}</div></div>`;
 }

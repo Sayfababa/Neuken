@@ -5,7 +5,7 @@
 |---|---|---|
 | 0 Fundament | Doku, GameState, Commands, RNG, Tests | ✅ |
 | 1 Vertical Slice | Menü, Neues Spiel, Hexwelt, 3 KI-Reiche, Regionen/Provinzen, 5 Ressourcen, Arbeitskräfte, 6 Wirtschaftsgebäude (+Kaserne, Amtshaus), 4 Einheiten, Rekrutierung, Bewegung, Kampf, Gebietskontrolle, Handel, Rundenwechsel, KI, Speichern/Laden, Grundoberfläche, Sieg/Niederlage | ✅ (Abnahme durch Auftraggeber offen) |
-| 2 Dynastische Identität | Charaktere, Familien, Heirat, Kinder, Stammbaum, Alterung, Tod, Erbfolge, Ambitionen, erste Erinnerungen; Navigationspunkt „Dynastie“ | offen |
+| 2 Dynastische Identität | Charaktere, Familien, Heirat, Kinder, Stammbaum, Alterung, Tod, Erbfolge, Ambitionen, erste Erinnerungen; Navigationspunkt „Dynastie“ | ✅ (Abnahme durch Auftraggeber offen) |
 | 3 Politik & Diplomatie | Titel, Vasallen, Rat (Navigationspunkt „Rat“), Bündnisse, Kriegsziele, Verträge, Integration, Fraktionen, Gesetze | offen |
 | 4 Wirtschaftliche Tiefe | regionale Wirtschaft, erweiterter Städtebau, Produktionsketten, Lager/Transport, Technologiebaum, Zeitalter, Versorgung | offen |
 | 5 Lebendige Welt | Langzeit-KI, Intrigen, Vermächtnis, Gedächtnis, Krisen, Chronik-Biografien, Gilden, Religion/Kultur | offen |
@@ -30,7 +30,7 @@
 | Ereignisse | Bedingungen aus allen Systemen | P1 | ✅ 7 + Friedensangebote |
 | Speichern/Laden/Import/Export | serialisierbarer State | P0 | ✅ |
 | Karte (Canvas, Gesten, LOD, Nebel) | Welt | P0 | ✅ |
-| Charaktere/Dynastie/Erbfolge | Charaktermodell | P1 | Phase 2 |
+| Charaktere/Dynastie/Erbfolge | Charaktermodell | P1 | ✅ |
 | Titel/Vasallen/Rat/Gesetze | Charaktere | P1 | Phase 3 |
 | Diplomatie (Bündnisse, Verträge) | Beziehungen, Krieg | P1 | Phase 3 |
 | Technologie, Zeitalter | Wirtschaft | P2 | Phase 4 |
@@ -40,7 +40,7 @@
 | Mittel/Groß/Episch, Inselwelten | Performance, Seefahrt | P3 | gesperrt |
 
 ## Nächste konkrete Schritte
-1. Rückmeldung des Auftraggebers zum Vertical Slice einarbeiten (Bedienung auf dem echten iPhone).
-2. Balancing-Entscheidung Nahrung/Gold (siehe BALANCING.md, Erkenntnisse) treffen.
-3. Phase 2 beginnen: Charaktermodell erweitern (Eltern, Partner, Kinder, Gesundheit), Tod und Erbfolge (Erstgeburt),
-   Stammbaumansicht, Navigationspunkt „Dynastie“; Invarianten für Stammbaum (keine Zyklen, gültige Eltern, Altersgrenzen).
+1. Rückmeldung des Auftraggebers zu Phase 1 und 2 auf dem echten iPhone einarbeiten.
+2. Phase 3 (Politik & Diplomatie): Titelobjekte (Graf/Herzog/König) mit Erbgesetz je Titel, Vasallen mit Verträgen,
+   Königlicher Rat (6 Ämter mit echten Charakteren, Navigationspunkt „Rat“), Bündnisse/Nichtangriffspakte, weitere
+   Kriegsziele, Gesetze mit Gewinnern/Verlierern, Adelsfraktionen mit Warnzeichen; Besitz/Besatzung bleiben getrennt.

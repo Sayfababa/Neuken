@@ -12,6 +12,7 @@ import { neutralSide, resolveBattle, sideOf } from '../military/combat';
 import { canEnter, tileMoveCost } from '../military/pathfinding';
 import { recordBattle, transferProvince } from '../military/war';
 import { neighborIndices } from '../core/hex';
+import { currentReign } from '../characters/succession';
 
 const M = BALANCE.military;
 
@@ -77,9 +78,9 @@ function applyOutcome(state: GameState, attacker: Army, defender: Army | null, t
   if (state.battles.length > 60) state.battles.splice(0, state.battles.length - 60);
   state.statistics.battles++;
   const winner = out.report.winnerId;
-  if (winner) state.realms[winner].prestige += M.winPrestige;
+  if (winner) { state.realms[winner].prestige += M.winPrestige; const rg = currentReign(state, winner); if (rg) rg.battlesWon++; }
   const loserRealm = out.attackerWon ? defender?.ownerId : attacker.ownerId;
-  if (loserRealm) state.realms[loserRealm].prestige = Math.max(0, state.realms[loserRealm].prestige - 1);
+  if (loserRealm) { state.realms[loserRealm].prestige = Math.max(0, state.realms[loserRealm].prestige - 1); const rg = currentReign(state, loserRealm); if (rg) rg.battlesLost++; }
   recordBattle(state, attacker.ownerId, defender?.ownerId ?? null, winner, out.report.attackerLosses, out.report.defenderLosses);
   const where = provinceId ? state.provinces[provinceId].name : 'im Grenzland';
   const text = `Schlacht bei ${where}: ${out.attackerWon ? 'Sieg' : 'Niederlage'} für ${state.realms[attacker.ownerId].name} (${out.report.attackerLosses} gegen ${out.report.defenderLosses} Gefallene).`;

@@ -126,6 +126,10 @@ export class App {
       'Besetzung ist nicht Besitz: Eine besetzte Provinz wechselt den Eigentümer erst durch einen Friedensvertrag.',
       'Herrenlose Provinzen werden in Besitz genommen, indem eine Armee ihr Aufgebot besiegt und den Verwaltungssitz einen Monat hält.',
       'Kämpfe: Fernkampf, bis zu drei Nahkampfphasen, Moralprüfung. Gelände, Befestigung, Konter, Moral, Versorgung und Feldherr zählen.',
+      'Herrscher altern und sterben. Erben werden nach dem Erbgesetz bestimmt; minderjährige Erben regiert ein Regent bis zum 16. Lebensjahr.',
+      'Ohne lebenden Erben des eigenen Hauses erlischt die Dynastie – das Spiel endet. Heiraten und Kinder sichern die Erbfolge.',
+      'Kinder werden zwischen 6 und 15 Jahren in einem Schwerpunkt erzogen; mit 16 erhalten sie ihre Fähigkeiten.',
+      'Persönlichkeitsmerkmale wirken auf Steuern, Stabilität, Schlachten, Friedensverhandlungen, Prestige und das Verhalten der KI.',
     ];
     this.page('Kodex', `<div class="card"><h3>Grundregeln</h3>${rules.map((r) => `<p>${esc(r)}</p>`).join('')}</div>
       <div class="card"><h3>Gelände</h3><div class="list">${terr}</div></div><div class="card"><h3>Gebäude</h3><div class="list">${blds}</div></div>

@@ -16,7 +16,14 @@ export type BuildingType =
   | 'farm' | 'lumber_camp' | 'quarry' | 'iron_mine' | 'fishery' | 'market' | 'barracks' | 'town_hall';
 export type UnitType = 'militia' | 'spearmen' | 'archers' | 'light_cavalry';
 export type LaborMode = 'balanced' | 'food' | 'manual';
-export type SkillId = 'diplomacy' | 'administration' | 'military';
+export type SkillId = 'diplomacy' | 'administration' | 'military' | 'learning';
+export type TraitId =
+  | 'brave' | 'craven' | 'greedy' | 'generous' | 'ambitious' | 'humble' | 'cruel' | 'merciful' | 'loyal'
+  | 'cunning' | 'scholarly' | 'jealous' | 'pious' | 'proud' | 'paranoid' | 'patient' | 'impulsive' | 'dutiful';
+export type SuccessionLaw = 'primogeniture' | 'ultimogeniture' | 'elective';
+export type MemoryType =
+  | 'inherited_throne' | 'heir_passed_over' | 'married' | 'marriage_arranged' | 'claim_appeased' | 'claim_rejected'
+  | 'exiled' | 'parent_died' | 'educated';
 export type AiPersonality = 'conqueror' | 'merchant' | 'defender' | 'diplomat';
 export type GameMode = 'conquest' | 'sandbox';
 
@@ -70,17 +77,60 @@ export interface Building {
   paid: Resources;
 }
 
+/** Erinnerung eines Charakters (Kap. 35). Stärke verblasst jährlich um decayRate (Anteil). */
+export interface Memory {
+  id: string;
+  type: MemoryType;
+  actorId: string;  // wer handelte
+  targetId: string; // auf wen sich die Erinnerung bezieht (Meinung über diese Person)
+  createdTurn: number;
+  intensity: number; // −100 … +100
+  decayRate: number; // 0 … 1 je Jahr
+  tags: string[];
+}
+
+/** Herrschaftsabschnitt eines Charakters mit messbaren Errungenschaften (für Chronik und Beinamen). */
+export interface Reign {
+  realmId: string;
+  startTurn: number;
+  endTurn: number | null;
+  battlesWon: number;
+  battlesLost: number;
+  provincesGained: number;
+  provincesLost: number;
+  buildingsBuilt: number;
+  warsDeclared: number;
+  peaces: number;
+  ambitionsDone: string[];
+}
+
 export interface Character {
   id: string;
   firstName: string;
   dynastyId: string;
   gender: 'male' | 'female';
-  birthYear: number;
-  skills: Record<SkillId, number>;
+  birthTurn: number; // Runde der Geburt (negativ = vor Spielbeginn)
+  deathTurn: number | null;
+  deathCause: string | null;
   alive: boolean;
+  fatherId: string | null;
+  motherId: string | null;
+  /** Aktueller bzw. (bei Verstorbenen) letzter Ehepartner. */
+  spouseId: string | null;
+  childIds: string[];
+  /** Reich, an dessen Hof der Charakter lebt (null = verbannt/ohne Hof). */
+  courtId: string | null;
+  skills: Record<SkillId, number>; // 0 … 20; Kinder erhalten Werte mit 16
+  traits: TraitId[];
+  health: number; // 0 … 100
+  education: SkillId | null; // Erziehungsschwerpunkt (6–15 Jahre)
+  ambition: { id: string; startTurn: number; base: number } | null;
+  memories: Memory[];
+  reigns: Reign[];
+  epithet: string | null;
 }
 
-export interface Dynasty { id: string; name: string }
+export interface Dynasty { id: string; name: string; founderId: string; minor: boolean }
 
 export interface Realm {
   id: string;
@@ -90,6 +140,9 @@ export interface Realm {
   isPlayer: boolean;
   alive: boolean;
   rulerId: string;
+  /** Regent für minderjährige Herrscher (Kap. 38). */
+  regentId: string | null;
+  successionLaw: SuccessionLaw;
   capitalProvinceId: string;
   resources: Resources;
   prestige: number;
@@ -164,7 +217,7 @@ export interface BattleReport {
   factors: string[];
 }
 
-export interface Notice { turn: number; realmId: string; text: string; kind: 'info' | 'warning' | 'battle' | 'war' }
+export interface Notice { turn: number; realmId: string; text: string; kind: 'info' | 'warning' | 'battle' | 'war' | 'dynasty' }
 
 export interface GameSettings {
   worldSize: 'small';
@@ -203,6 +256,6 @@ export interface GameState {
   battles: BattleReport[];
   notices: Notice[];
   nextId: number;
-  victory: { controlMonths: number; winnerId: string | null; defeated: boolean; continued: boolean };
+  victory: { controlMonths: number; winnerId: string | null; defeated: boolean; continued: boolean; reason: string | null };
   statistics: { battles: number; annexations: number; peaceTreaties: number; wars: number };
 }

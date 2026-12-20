@@ -1,7 +1,10 @@
 // Prüfung und Migration von Spielständen (Import und Laden). Es wird nie Code ausgeführt.
 import { checkInvariants } from '../core/invariants';
 import { RESOURCE_IDS, type GameState } from '../core/types';
-import { SCHEMA_VERSION } from '../data/balance';
+import { SCHEMA_VERSION, START_YEAR } from '../data/balance';
+import { KINGDOMS } from '../data/kingdoms';
+import { hashString } from '../core/rng';
+import { addNoble, createStartFamily } from '../characters/create';
 import { BUILDINGS } from '../data/buildings';
 import { TERRAIN } from '../data/terrain';
 import { UNITS } from '../data/units';
@@ -11,10 +14,39 @@ export const MAX_SAVE_BYTES = 5 * 1024 * 1024;
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isInt = (v: unknown) => typeof v === 'number' && Number.isInteger(v);
 
-/** Migrationen je Schema-Version (derzeit nur Version 1). */
-const MIGRATIONS: Record<number, (s: Record<string, unknown>) => void> = {};
+type Raw = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-export function migrate(raw: Record<string, unknown>): void {
+/** Migrationen je Schema-Version: MIGRATIONS[v] hebt einen Spielstand von v auf v+1. */
+const MIGRATIONS: Record<number, (s: Raw) => void> = {
+  // 1 → 2: Charaktermodell der Phase 2 (Geburtsmonat, Familie, Merkmale, Herrschaften), Erbgesetz, Regentschaft.
+  1: (s) => {
+    for (const c of Object.values(s.characters) as Raw[]) {
+      const realm = (Object.values(s.realms) as Raw[]).find((r) => r.rulerId === c.id);
+      Object.assign(c, {
+        birthTurn: (Number(c.birthYear) - START_YEAR) * 12, deathTurn: c.alive ? null : s.turn, deathCause: null,
+        fatherId: null, motherId: null, spouseId: null, childIds: [], courtId: realm ? realm.id : null,
+        skills: { ...c.skills, learning: 5 }, traits: [], health: 100, education: null, ambition: null, memories: [],
+        reigns: realm ? [{ realmId: realm.id, startTurn: 0, endTurn: null, battlesWon: 0, battlesLost: 0, provincesGained: 0, provincesLost: 0, buildingsBuilt: 0, warsDeclared: 0, peaces: 0, ambitionsDone: [] }] : [],
+        epithet: null,
+      });
+      delete c.birthYear;
+    }
+    for (const d of Object.values(s.dynasties) as Raw[]) {
+      const founder = (Object.values(s.characters) as Raw[]).find((c) => c.dynastyId === d.id);
+      Object.assign(d, { founderId: founder?.id ?? '', minor: false });
+    }
+    for (const r of Object.values(s.realms) as Raw[]) {
+      const k = KINGDOMS.find((x) => x.id === r.templateId);
+      Object.assign(r, { regentId: null, successionLaw: k?.successionLaw ?? 'primogeniture' });
+    }
+    s.rng.characters = hashString(`${s.seed}/characters`);
+    s.victory = { ...s.victory, reason: null };
+    delete s.recentCommandIds;
+    s.__needsFamilies = true;
+  },
+};
+
+export function migrate(raw: Raw): void {
   let v = Number(raw.schemaVersion);
   while (v < SCHEMA_VERSION) {
     const m = MIGRATIONS[v];
@@ -33,7 +65,12 @@ export function parseSave(text: string): GameState {
   if (!isObj(raw)) throw new Error('Ungültige Datenstruktur.');
   if (!isInt(raw.schemaVersion) || (raw.schemaVersion as number) < 1) throw new Error('Unbekannte Spielstandversion.');
   if ((raw.schemaVersion as number) > SCHEMA_VERSION) throw new Error('Der Spielstand stammt aus einer neueren Spielversion.');
+  const fromVersion = raw.schemaVersion as number;
+  const req0 = ['tiles', 'provinces', 'realms', 'characters', 'dynasties', 'rng', 'world', 'settings'];
+  for (const k of req0) if (!isObj((raw as Raw)[k]) && !Array.isArray((raw as Raw)[k])) throw new Error(`Spielstand unvollständig: ${k} fehlt.`);
   migrate(raw);
+  const needsFamilies = raw.__needsFamilies === true;
+  delete raw.__needsFamilies;
   const req = ['tiles', 'provinces', 'realms', 'characters', 'dynasties', 'buildings', 'armies', 'recruitments', 'wars', 'relations', 'rng', 'world', 'settings'];
   for (const k of req) if (!(k in raw)) throw new Error(`Spielstand unvollständig: ${k} fehlt.`);
   const s = raw as unknown as GameState;
@@ -48,6 +85,16 @@ export function parseSave(text: string): GameState {
     if (typeof f !== 'number' || !isFinite(f) || f < 0.1 || f > 10) throw new Error('Ungültige Marktpreise im Spielstand.');
   }
   for (const k of ['aiMemory', 'eventCooldowns'] as const) if (!isObj(s[k])) (s as unknown as Record<string, unknown>)[k] = {};
+  if (needsFamilies && fromVersion < 2) {
+    // Familien, Hofadel und Ambitionen für ältere Spielstände nachträglich und deterministisch erzeugen
+    for (const realm of Object.values(s.realms).sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      if (!realm.alive) continue;
+      const ruler = s.characters[realm.rulerId];
+      createStartFamily(s, ruler, realm.id);
+      addNoble(s, realm.id, 'male');
+      addNoble(s, realm.id, 'female');
+    }
+  }
   const errors = checkInvariants(s);
   if (errors.length) throw new Error(`Spielstand inkonsistent: ${errors[0]}`);
   return s;

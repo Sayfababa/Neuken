@@ -2,8 +2,13 @@
 import { createRngState, hashString, pick, rand, randInt, shuffle } from '../core/rng';
 import { getRelation, newId } from '../core/queries';
 import type {
-  AiPersonality, Army, Building, BuildingType, GameMode, GameState, Realm, SkillId, WorldShape,
+  AiPersonality, Army, Building, BuildingType, GameMode, GameState, Realm, SkillId, SuccessionLaw, TraitId, WorldShape,
 } from '../core/types';
+import { addCharacter, addNoble, createStartFamily, randomTraits } from '../characters/create';
+import { startAmbition, suggestedAmbitions } from '../characters/lifecycle';
+import { startReign } from '../characters/succession';
+import { SUCCESSION_LAWS } from '../data/dynasty';
+import { TRAITS, traitsCompatible } from '../data/traits';
 import { BALANCE, MAX_AI, RULES_VERSION, SCHEMA_VERSION, START_YEAR } from '../data/balance';
 import { BUILDINGS } from '../data/buildings';
 import { KINGDOMS, kingdomById } from '../data/kingdoms';
@@ -25,6 +30,8 @@ export interface NewGameOptions {
   dynastyName: string;
   kingdomId: string;
   skills: Record<SkillId, number>;
+  traits: TraitId[];
+  successionLaw: SuccessionLaw;
 }
 
 export function validateNewGame(o: NewGameOptions): string | null {
@@ -37,6 +44,8 @@ export function validateNewGame(o: NewGameOptions): string | null {
   if (Object.values(o.skills).some((v) => !Number.isInteger(v) || v < r.skillMin || v > r.skillMax)) return `Fähigkeiten müssen zwischen ${r.skillMin} und ${r.skillMax} liegen.`;
   if (total > r.skillPoints) return `Höchstens ${r.skillPoints} Fähigkeitspunkte verteilen.`;
   if (!KINGDOMS.some((k) => k.id === o.kingdomId)) return 'Unbekanntes Königreich.';
+  if (o.traits.length > r.maxTraits || o.traits.some((t) => !TRAITS[t]) || !traitsCompatible(o.traits)) return `Bis zu ${r.maxTraits} verträgliche Persönlichkeitsmerkmale wählen.`;
+  if (!SUCCESSION_LAWS[o.successionLaw]) return 'Unbekanntes Erbgesetz.';
   return null;
 }
 
@@ -64,7 +73,7 @@ export function createNewGame(o: NewGameOptions): GameState {
     realms: {}, characters: {}, dynasties: {}, buildings: {}, armies: {}, recruitments: {}, wars: {},
     relations: {}, market: { food: 1, wood: 1, stone: 1, iron: 1 },
     pendingEvents: [], eventCooldowns: {}, aiMemory: {}, chronicle: [], battles: [], notices: [], nextId: 0,
-    victory: { controlMonths: 0, winnerId: null, defeated: false, continued: false },
+    victory: { controlMonths: 0, winnerId: null, defeated: false, continued: false, reason: null },
     statistics: { battles: 0, annexations: 0, peaceTreaties: 0, wars: 0 },
   };
   const aiTemplates = shuffle(rng, 'world', KINGDOMS.filter((k) => k.id !== o.kingdomId).map((k) => k.id)).slice(0, o.aiCount);
@@ -74,29 +83,32 @@ export function createNewGame(o: NewGameOptions): GameState {
     const isPlayer = i === 0;
     const realmId = `k${i + 1}`;
     const start = world.starts[i];
-    const dynId = `d${i + 1}`;
-    state.dynasties[dynId] = { id: dynId, name: isPlayer ? o.dynastyName.trim() : pick(rng, 'world', k.dynasties) };
-    const charId = `c${i + 1}`;
+    const dynId = newId(state, 'd');
     const gender = isPlayer ? o.gender : rand(rng, 'world') < 0.3 ? 'female' : 'male';
-    const skills = isPlayer ? { ...o.skills } : {
-      diplomacy: randInt(rng, 'world', BALANCE.ruler.aiSkillMin, BALANCE.ruler.aiSkillMax),
-      administration: randInt(rng, 'world', BALANCE.ruler.aiSkillMin, BALANCE.ruler.aiSkillMax),
-      military: randInt(rng, 'world', BALANCE.ruler.aiSkillMin, BALANCE.ruler.aiSkillMax),
-    };
-    state.characters[charId] = {
-      id: charId, dynastyId: dynId, gender, skills, alive: true,
+    const aiSkill = () => randInt(rng, 'world', BALANCE.ruler.aiSkillMin, BALANCE.ruler.aiSkillMax);
+    const skills = isPlayer ? { ...o.skills } : { diplomacy: aiSkill(), administration: aiSkill(), military: aiSkill(), learning: aiSkill() };
+    const ruler = addCharacter(state, {
       firstName: isPlayer ? o.rulerName.trim() : pick(rng, 'world', gender === 'female' ? FEMALE_NAMES : MALE_NAMES),
-      birthYear: START_YEAR - (isPlayer ? o.age : randInt(rng, 'world', 22, 50)),
-    };
+      dynastyId: dynId, gender, courtId: realmId, skills,
+      birthTurn: -12 * (isPlayer ? o.age : randInt(rng, 'world', 22, 50)) - randInt(rng, 'world', 0, 11),
+      traits: isPlayer ? [...o.traits] : randomTraits(state, 2),
+    });
+    state.dynasties[dynId] = { id: dynId, name: isPlayer ? o.dynastyName.trim() : pick(rng, 'world', k.dynasties), founderId: ruler.id, minor: false };
+    const charId = ruler.id;
     const resources = { ...(isPlayer ? BALANCE.start.resources : BALANCE.start.aiResources) };
     resources[k.bonus.resource] += k.bonus.amount;
     const realm: Realm = {
       id: realmId, name: k.name, templateId: k.id, color: k.color, isPlayer, alive: true,
-      rulerId: charId, capitalProvinceId: start.capital, resources,
+      rulerId: charId, regentId: null, successionLaw: isPlayer ? o.successionLaw : k.successionLaw, capitalProvinceId: start.capital, resources,
       prestige: BALANCE.start.prestige, legitimacy: BALANCE.start.legitimacy, stability: BALANCE.start.stability,
       laborMode: 'balanced', personality: k.personality as AiPersonality, foodShortage: 0, shortageMonths: 0, explored: [],
     };
     state.realms[realmId] = realm;
+    startReign(state, ruler, realmId);
+    createStartFamily(state, ruler, realmId);
+    addNoble(state, realmId, 'male');
+    addNoble(state, realmId, 'female');
+    if (!isPlayer) startAmbition(state, realm, suggestedAmbitions(state, realm)[0]);
     // Gebiete und Bevölkerung
     const others = start.provinces.filter((p) => p !== start.capital);
     const capPop = Math.round(BALANCE.start.population * BALANCE.start.capitalShare);
@@ -144,7 +156,7 @@ export function createNewGame(o: NewGameOptions): GameState {
   updateExplored(state);
   state.chronicle.push({
     turn: 0, realmIds: ['k1'],
-    text: `Im Winter des Jahres ${START_YEAR} bestieg ${o.gender === 'female' ? 'Königin' : 'König'} ${o.rulerName.trim()} aus dem Hause ${o.dynastyName.trim()} den Thron von ${state.realms.k1.name}.`,
+    text: `Im Winter des Jahres ${START_YEAR} regierte ${o.gender === 'female' ? 'Königin' : 'König'} ${o.rulerName.trim()} aus dem Hause ${o.dynastyName.trim()} über ${state.realms.k1.name}.`,
   });
   return state;
 }

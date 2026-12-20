@@ -1,6 +1,7 @@
 // Datengetriebenes Kampfsystem: Aufstellung → Fernkampf → Nahkampf (max. 3) → Moralprüfung → Ergebnis.
 import { rand } from '../core/rng';
-import { newId, rulerOf } from '../core/queries';
+import { newId } from '../core/queries';
+import { effectiveSkill, governing, traitSum } from '../characters/family';
 import type { Army, BattleReport, GameState, UnitType } from '../core/types';
 import { BALANCE } from '../data/balance';
 import { TERRAIN } from '../data/terrain';
@@ -19,8 +20,9 @@ const M = BALANCE.military;
 
 export function commandFactor(state: GameState, realmId: string | null): number {
   if (!realmId) return 1;
-  const mil = rulerOf(state, state.realms[realmId]).skills.military;
-  return Math.max(0.9, Math.min(M.commandMax, 1 + (mil - 5) * M.commandPerPoint));
+  const g = governing(state, state.realms[realmId]);
+  const mil = effectiveSkill(g, 'military');
+  return Math.max(0.85, Math.min(M.commandMax, 1 + (mil - 5) * M.commandPerPoint + traitSum(g, 'command')));
 }
 
 function total(u: Record<UnitType, number>): number {

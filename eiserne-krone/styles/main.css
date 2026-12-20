@@ -133,3 +133,12 @@ label { display: block; margin: 10px 0 4px; color: var(--ink2); font-size: 0.95e
 @media (orientation: landscape) and (min-width: 700px) {
   .sheet { left: auto; width: min(440px, 48%); max-height: none; top: 0; border-radius: 14px 0 0 0; border-left: 1px solid var(--gold); }
 }
+
+/* Dynastie */
+svg.portrait { flex: none; border: 1px solid var(--line); border-radius: 6px; }
+svg.portrait.big { width: 84px; height: 92px; }
+svg.portrait.small { width: 44px; height: 48px; }
+.tree svg { display: block; }
+.row button.gold, .row button { min-width: 44px; }
+ol { padding-left: 22px; margin: 6px 0; }
+svg.crest { width: 36px; height: 42px; flex: none; }

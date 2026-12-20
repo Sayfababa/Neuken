@@ -10,6 +10,7 @@ const P: Record<string, string> = {
   economy: '<path d="M4 20h16M6 20V10M10 20V6M14 20v-8M18 20V8" stroke="currentColor" stroke-width="1.8" fill="none"/>',
   war: '<path d="M5 19L18 6M18 6h-4M18 6v4M19 19L6 6M6 6h4M6 6v4" stroke="currentColor" stroke-width="1.7" fill="none"/>',
   chronicle: '<path d="M6 3h10l3 3v15H6z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 9h7M9 13h7M9 17h5" stroke="currentColor" stroke-width="1.3"/>',
+  dynasty: '<path d="M4 18l2-10 4 4 2-6 2 6 4-4 2 10z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 21h14" stroke="currentColor" stroke-width="1.6"/>',
   more: '<path d="M6 7l5 5-5 5M13 7l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none"/>',
 };
 

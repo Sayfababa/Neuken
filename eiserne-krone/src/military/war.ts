@@ -1,8 +1,10 @@
 // Kriege, Kriegspunkte, Kriegsmüdigkeit, Friedensschluss und Auslöschung von Reichen.
 import {
-  addChronicle, addNotice, armiesOnTile, compareIds, getRelation, newId, ownedProvinces, realmWars, rulerOf,
+  addChronicle, addNotice, armiesOnTile, compareIds, getRelation, newId, ownedProvinces, realmWars,
 } from '../core/queries';
 import type { GameState, Realm, War } from '../core/types';
+import { effectiveSkill, governing, traitSum } from '../characters/family';
+import { currentReign } from '../characters/succession';
 import { BALANCE } from '../data/balance';
 import { allocateAll } from '../economy/labor';
 import { canEnter } from './pathfinding';
@@ -33,6 +35,8 @@ export function declareWar(state: GameState, attackerId: string, defenderId: str
   };
   state.wars[war.id] = war;
   state.statistics.wars++;
+  const rg = currentReign(state, attackerId);
+  if (rg) rg.warsDeclared++;
   const a = state.realms[attackerId];
   const d = state.realms[defenderId];
   a.stability = Math.max(0, a.stability - BALANCE.stability.declareWarPenalty);
@@ -50,7 +54,8 @@ export function evaluatePeace(state: GameState, war: War, proposerId: string, te
   const target = enemyOf(war, proposerId);
   const score = warScore(state, war, proposerId);
   const weary = war.weariness[target] ?? 0;
-  const dipl = rulerOf(state, state.realms[proposerId]).skills.diplomacy;
+  const dipl = effectiveSkill(governing(state, state.realms[proposerId]), 'diplomacy');
+  const pride = traitSum(governing(state, state.realms[target]), 'peace');
   const diplBonus = Math.round((dipl - 5) * 1.5);
   const reasons: string[] = [`Kriegspunkte des Anbietenden: ${score > 0 ? '+' : ''}${score}`];
   const allLost = ownedProvinces(state, target).every((p) => p.controllerId !== target);
@@ -67,7 +72,8 @@ export function evaluatePeace(state: GameState, war: War, proposerId: string, te
   }
   const targetScore = -score;
   const needed = W.whitePeaceMaxScore;
-  const effective = targetScore - weary * 0.3 - diplBonus;
+  const effective = targetScore - weary * 0.3 - diplBonus - pride;
+  if (pride) reasons.push(`Stolz des gegnerischen Herrschers: ${pride}`);
   reasons.push(`Ein Frieden ohne Bedingungen wird angenommen, wenn der Empfänger nicht deutlich überlegen ist (≤ ${needed})`);
   if (state.turn - war.startTurn < 3) {
     return { accept: false, reasons: [...reasons, 'Der Krieg hat gerade erst begonnen (mind. 3 Monate)'], score: effective, needed };
@@ -107,6 +113,7 @@ export function applyPeace(state: GameState, war: War, proposerId: string, terms
   rel.truceUntil = state.turn + W.truceMonths;
   rel.opinion += 20;
   state.statistics.peaceTreaties++;
+  for (const r of [war.attackerId, war.defenderId]) { const rg = currentReign(state, r); if (rg) rg.peaces++; }
   const pa = state.realms[proposerId];
   const ta = state.realms[target];
   addChronicle(state, terms === 'cede' && ceded.length
@@ -123,6 +130,10 @@ export function applyPeace(state: GameState, war: War, proposerId: string, terms
 export function transferProvince(state: GameState, provinceId: string, newOwner: string): void {
   const p = state.provinces[provinceId];
   const old = p.ownerId;
+  const gain = currentReign(state, newOwner);
+  if (gain) gain.provincesGained++;
+  const loss = old ? currentReign(state, old) : undefined;
+  if (loss) loss.provincesLost++;
   p.ownerId = newOwner;
   p.controllerId = newOwner;
   p.integration = Math.min(p.integration, 20);
@@ -146,6 +157,9 @@ export function checkElimination(state: GameState): void {
 
 function eliminate(state: GameState, realm: Realm): void {
   realm.alive = false;
+  realm.regentId = null;
+  state.pendingEvents = state.pendingEvents.filter((e) => e.realmId !== realm.id);
+  for (const c of Object.values(state.characters)) if (c.courtId === realm.id && c.id !== realm.rulerId) c.courtId = null;
   for (const a of Object.values(state.armies)) if (a.ownerId === realm.id) disbandArmy(state, a);
   for (const r of Object.values(state.recruitments)) {
     if (r.realmId === realm.id) { state.provinces[r.provinceId].drafted = Math.max(0, state.provinces[r.provinceId].drafted - r.count); delete state.recruitments[r.id]; }

@@ -112,18 +112,44 @@ besetzter Provinzen; Annahme mit nachvollziehbaren Gründen (Kriegspunkte, Krieg
 Waffenstillstand. Kriegsmüdigkeit: +2/Monat, +4 je besetzter eigener Provinz, +0,15 je Gefallenem → Stabilität.
 Integration (Kap. 33) **[teilweise]**: 0–100 %, +10/Monat, Ertrag × (0,5 + 0,5 × Integration). **Offen:** Rechte, Statthalter, Kultur.
 
-## Dynastie, Charaktere, Politik (Kap. 34–50) **[offen, Phasen 2/3/5]**
-Prototyp: je Reich ein Herrscher (Name, Geschlecht, Geburtsjahr, Dynastie, 3 Fähigkeiten mit Spielwirkung). Kein Tod,
-keine Familie, keine Erbfolge, keine Titel, kein Rat. Vollständige Anforderungen (Gedächtnis-Modell, Psychologie,
-Heirat, Stammbaum ohne Zyklen, Erbgesetze, Ambitionen, Vermächtnis mit Obergrenzen, Titelhierarchie Freiherr–Kaiser,
-Vasallenverträge, Adelsfraktionen mit Warnzeichen, Gesetze mit Gewinnern/Verlierern, Rat mit 6 Ämtern, Kronenautorität,
-Diplomatie −100…+100 mit Vertrauen/Bedrohung, Machtgleichgewicht, Intrigen, eigene Religionen/Kulturen) gelten unverändert
-für die späteren Phasen (Details: Master-Prompt-Kapitel, hier zusammengefasst in ROADMAP.md).
+## Charaktere und Dynastie (Kap. 34–40) **[teilweise – Phase 2]**
+- **Charaktere** (Kap. 34): Vorname, Dynastie, Geschlecht, Geburts-/Todesmonat, Todesursache, Gesundheit (sinkt ab 35),
+  Eltern, Ehepartner, Kinder, Hof (Wohnort), Fähigkeiten 0–20 (Diplomatie, Verwaltung, Militär, Bildung), bis 3
+  Persönlichkeitsmerkmale (alle 18 der Spec, je mit Wirkung, siehe `data/traits.ts`), Erinnerungen, Herrschaften, Beinamen.
+  **Offen:** Intrige, Titel/Ansprüche, Kultur/Religion, Loyalität und Prestige je Charakter.
+- **Gedächtnis** (Kap. 35): Datenmodell wie Spec (id, type, actorId, targetId, createdTurn, intensity, decayRate, tags).
+  Typen: Thron geerbt, bei Erbfolge übergangen, Heirat, Heiratsbündnis, Anspruch abgefunden/zurückgewiesen, verbannt,
+  Tod eines Elternteils, Erziehung. Meinung = Summe der Erinnerungen; jährliches Verblassen; max. 20 je Charakter;
+  Loyale ×0,5 / Eifersüchtige ×1,5 Groll. Wirkung: Anspruchs-Ereignis. **Offen:** Bündnis-/Verratserinnerungen, Wirkung auf Diplomatie.
+- **Psychologie/Belastung** (Kap. 36): **offen** (Phase 5).
+- **Familie** (Kap. 37): Heirat ab 16 (Mann/Frau, keine nahen Verwandten bis Cousin, nicht zwei Regierende), Kosten 40 Gold.
+  Kandidaten: Hofadel des eigenen Hofes oder Herrscherhäuser anderer Reiche; fremde Höfe bewerten nach Beziehung,
+  Diplomatie, Prestige, Krieg (Gründe sichtbar). Folgen: Beziehung +20, Prestige, Erinnerungen, Wohnortwechsel.
+  Geburten: Paare am selben Hof, Mutter 16–45, 2 %/Monat (ab 4 Kindern ×0,4), 1 % Kindbettsterblichkeit. Kinder erben
+  Merkmale (25 % je erblichem Merkmal), Dynastie des Vaters (bzw. der Mutter, wenn sie dem Herrscherhaus angehört).
+  Erziehung 6–15 Jahre (Schwerpunkt +4, Lehrer = beste Bildung von Eltern/Regierendem), mit 16 Fähigkeiten aus Anlagen.
+  Konsistenzprüfungen: gültige Eltern, Altersabstand ≥ 14, keine Geburt nach Tod der Mutter, keine Zyklen, beidseitige Ehen.
+- **Stammbaum und Erbfolge** (Kap. 38): scrollbarer, zoombarer Stammbaum der Spielerdynastie (Krone = hat regiert,
+  verstorbene blass, Ehepartner, Lebensdaten, Antippen = Profil). Erbgesetze: Erstgeburt, Jüngstenrecht, Wahlmonarchie
+  (fähigstes erwachsenes Mitglied). Bei Tod: Erben ermitteln (nur eigene Dynastie, Nachkommen-Linien, dann Geschwister-,
+  Onkel-Linien, dann übrige Mitglieder; Gleichberechtigung der Geschlechter) → Titel übertragen → Erbe an den Hof holen →
+  übergangene ältere Geschwister erhalten Groll → Legitimität (Kind 75, Enkel 70, Geschwister 60, gewählt 70, sonst 50,
+  minderjährig −10) → Stabilität −5 → Regent (Elternteil am Hof, sonst Verwandter, sonst Hofadel) bei Minderjährigen →
+  Chronik mit Nachruf und Beinamen. Kein Erbe: Spieler verliert (Dynastie erloschen), KI-Reich erhält neues Haus aus dem Hofadel.
+  **Offen:** Erbteilung, Vasallenloyalität/Verträge beim Wechsel (Phase 3), Weiterspielen über Familienzweige in anderen Reichen.
+- **Ambitionen** (Kap. 39): 8 messbare Ziele (Region vereinen, Reich mehren, Baukunst, Siege, Wohlstand, Kornkammern,
+  friedliche Erbfolge, mächtiges Heer) mit Fortschritt, Belohnung (Prestige, Legitimität), Vorschlag nach Persönlichkeit.
+- **Vermächtnis** (Kap. 40): **offen** (Phase 5); Beinamen entstehen bereits aus Errungenschaften.
+
+## Politik und Diplomatie (Kap. 41–50) **[offen, Phase 3/5]**
+Titel, Vasallen, Fraktionen, Gesetze, Rat, Kronenautorität, erweiterte Diplomatie, Machtgleichgewicht, Intrigen,
+Religion/Kultur gelten unverändert laut Master-Prompt (Zusammenfassung in ROADMAP.md).
 
 ## Ereignisse (Kap. 51/52) **[teilweise]**
-7 echte Ereignisse mit Bedingungen, Wahrscheinlichkeit, Abklingzeit, Optionen mit Kosten/Wirkung und Sperrgründen:
+9 echte Ereignisse mit Bedingungen, Wahrscheinlichkeit, Abklingzeit, Optionen mit Kosten/Wirkung und Sperrgründen:
 Schlechte Ernte, Wohlhabender Kaufmann, Hunger im Grenzland, Bittschrift der Bauern, Reiche Ernte, Bewährter Hauptmann,
-Flüchtlinge. Dazu Friedensangebote der KI als Entscheidung. Max. 1 neues Ereignis je Reich und Monat; KI entscheidet
+Flüchtlinge, Der Anspruch eines Geschwisters, Die Frage der Erbfolge. Jedes Ereignis hat eine Option ohne
+Voraussetzungen (getestet). Dazu Friedensangebote der KI als Entscheidung. Max. 1 neues Ereignis je Reich und Monat; KI entscheidet
 nach Gewichten. **Offen:** Folgeereignisse, Illustrationen, große Krisen, 20–50 Ereignisse (Grundspiel).
 
 ## KI (Kap. 53) – siehe AI_DESIGN.md **[teilweise]**
@@ -142,8 +168,8 @@ Stabilität, Menü; Karte nimmt den größten Teil ein; „Nächster Monat“ im
 Provinz, Bauen mit Kosten/Dauer/Ertrag/Sperrgrund, Arbeiter ±, Ausbau/Abbruch, Rekrutierung, Armeen mit Marschziel,
 Dauer, Halt, Vereinen, Demobilisieren). Navigation: Reich · Wirtschaft (Bilanz, Reich, Arbeitskräfte, Handel, Gebäude) ·
 Krieg (Armeen, Ausbildung, Kriege mit Friedensangeboten, Reiche mit Kriegserklärung, Schlachtberichte mit Gründen) ·
-Chronik (Herrscher, Weltgeschichte, Meldungen). Spezifikation nennt Dynastie und Rat als Navigation – diese Ansichten
-erscheinen erst, wenn ihre Kernfunktion existiert (Phasen 2/3). Querformat/iPad: Sheet rechts. **Offen:** Tutorial (Phase 6),
+Dynastie (Haus mit Herrscher, Ambition, Erbfolge, Familie mit Erziehung und Heirat; Stammbaum; Chronik).
+Navigation: Reich · Dynastie · Wirtschaft · Krieg. „Rat“ (Spec) erscheint mit Phase 3. Querformat/iPad: Sheet rechts. **Offen:** Tutorial (Phase 6),
 reduzierte Animationen (es gibt noch keine Animationen), Audio (Phase 7).
 
 ## Speichern (Kap. 66) **[umgesetzt bis auf Mehrfach-Spielstände je Spiel]**

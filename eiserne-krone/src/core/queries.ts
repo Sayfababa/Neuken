@@ -116,7 +116,7 @@ export function dateLabel(turn: number, monthNames: string[]): string {
   return `${monthNames[monthOf(turn)]} ${yearOf(turn)}`;
 }
 
-export function addNotice(state: GameState, realmId: string, text: string, kind: 'info' | 'warning' | 'battle' | 'war' = 'info'): void {
+export function addNotice(state: GameState, realmId: string, text: string, kind: 'info' | 'warning' | 'battle' | 'war' | 'dynasty' = 'info'): void {
   state.notices.push({ turn: state.turn, realmId, text, kind });
   if (state.notices.length > 120) state.notices.splice(0, state.notices.length - 120);
 }

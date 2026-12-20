@@ -154,3 +154,10 @@ describe('Handel', () => {
     expect(quote(st, 'k1', 'food', 1, 'buy').unit).toBeLessThan(10);
   });
 });
+
+describe('Ereignisdaten', () => {
+  it('jedes Ereignis hat eine Option ohne Voraussetzungen (kein Blockieren bei leerer Kasse)', async () => {
+    const { EVENTS } = await import('../../src/data/events');
+    for (const e of EVENTS) expect(e.options.some((o) => !o.blocker), e.id).toBe(true);
+  });
+});

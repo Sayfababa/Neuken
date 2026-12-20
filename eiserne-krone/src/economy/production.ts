@@ -1,6 +1,7 @@
 // Reine Berechnung von Produktion, Steuern, Unterhalt und Verbrauch.
 // Wird von der Rundenberechnung UND der Oberfläche genutzt (keine abweichenden UI-Formeln).
-import { armySize, productiveProvinces, realmArmies, rulerOf, seasonOf, ownedProvinces } from '../core/queries';
+import { armySize, productiveProvinces, realmArmies, seasonOf, ownedProvinces } from '../core/queries';
+import { effectiveSkill, governing, traitSum } from '../characters/family';
 import { RESOURCE_IDS, type Building, type GameState, type Province, type Resources } from '../core/types';
 import { BALANCE, SEASON_PROFILES } from '../data/balance';
 import { BUILDINGS } from '../data/buildings';
@@ -73,8 +74,9 @@ export function hasActiveBuilding(state: GameState, provinceId: string, type: Bu
 }
 
 export function adminFactor(state: GameState, realmId: string): number {
-  const admin = rulerOf(state, state.realms[realmId]).skills.administration;
-  return 1 + Math.max(-0.1, Math.min(0.15, (admin - 5) * 0.02));
+  const g = governing(state, state.realms[realmId]);
+  const admin = effectiveSkill(g, 'administration');
+  return (1 + Math.max(-0.1, Math.min(0.15, (admin - 5) * 0.02))) * (1 + traitSum(g, 'tax'));
 }
 
 export function provinceTax(state: GameState, p: Province, realmId: string): number {

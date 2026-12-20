@@ -36,6 +36,16 @@ Stärke (sichtbare Truppen, mindestens 15 je Provinz), Gold ≥ 150 und Nahrungs
 Friedensangebot: Abtretung bei Kriegspunkten ≥ 35 und gehaltenen Provinzen; ohne Bedingungen bei Kriegsmüdigkeit ≥ 45
 oder Kriegspunkten ≤ −25. Angebote an den Spieler erscheinen als Entscheidung.
 
+## Dynastie (Phase 2)
+- Erziehung: Kinder 6–15 ohne Schwerpunkt erhalten ihn sofort (Eroberer/Verteidiger Militär, Händler Verwaltung,
+  Diplomat Diplomatie; jedes zweite Kind Bildung).
+- Heiratspolitik jedes Jahr im April: unverheiratete erwachsene Mitglieder des Herrscherhauses werden bevorzugt mit
+  fremden Herrscherhäusern verheiratet, die annehmen würden (gleiche Bewertung wie beim Spieler), sonst mit Hofadel.
+  Heiratsangebote an den Spieler: offen.
+- Ambitionen: die nach Persönlichkeit passendste noch nicht erfüllte Ambition, sobald keine aktiv ist.
+- Merkmale des Regierenden ändern die Kriegsneigung (Faktor 1 + Summe der Aggressionswerte); bestehende Heiratsbande
+  zwischen den Häusern verlangen 1,6-fache Überlegenheit für eine Kriegserklärung.
+
 ## Ereignisse
 KI-Reiche erhalten dieselben Ereignisse und wählen die zulässige Option mit dem höchsten Gewicht (`aiWeight`).
 

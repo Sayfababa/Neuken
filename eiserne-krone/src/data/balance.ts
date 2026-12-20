@@ -2,7 +2,7 @@
 import type { Resources, Season } from '../core/types';
 
 export const START_YEAR = 1080;
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const RULES_VERSION = 1;
 
 export const WORLD_SIZES = { small: 19 } as const;
@@ -96,7 +96,7 @@ export const BALANCE = {
     conquestMonths: 12,
   },
   visibility: { radius: 2 },
-  ruler: { skillPoints: 24, skillMax: 12, skillMin: 1, aiSkillMin: 3, aiSkillMax: 9 },
+  ruler: { skillPoints: 30, skillMax: 12, skillMin: 1, aiSkillMin: 3, aiSkillMax: 9, maxTraits: 2 },
 } as const;
 
 export const SEASON_OF_MONTH: readonly Season[] = [

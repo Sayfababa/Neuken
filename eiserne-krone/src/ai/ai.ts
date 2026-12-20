@@ -4,9 +4,12 @@ import { buildBlocker, canAfford, issue, recruitBlocker, upgradeCost, warBlocker
 import { indexDistance } from '../core/hex';
 import { rand } from '../core/rng';
 import {
-  armySize, atWar, compareIds, ownedProvinces, productiveProvinces, realmArmies, realmWars,
+  armySize, atWar, compareIds, monthOf, ownedProvinces, productiveProvinces, realmArmies, realmWars,
 } from '../core/queries';
-import type { AiPersonality, Army, BuildingType, GameState, Realm, UnitType } from '../core/types';
+import type { AiPersonality, Army, BuildingType, GameState, Realm, SkillId, UnitType } from '../core/types';
+import { ageOf, governing, traitSum } from '../characters/family';
+import { checkMarriage, marriageableMember, marriageCandidates, marriageTie } from '../characters/marriage';
+import { LIFE } from '../data/dynasty';
 import { BUILDINGS } from '../data/buildings';
 import { freeWorkers, civilianWorkforce } from '../economy/labor';
 import { hasActiveBuilding, realmBalance, realmBuildings } from '../economy/production';
@@ -238,14 +241,15 @@ function manageDiplomacy(state: GameState, pc: Perception): void {
   if (realmWars(state, realm.id).length || state.turn < 12) return;
   if (state.turn - memo(state, realm, 'war') < 12) return;
   const expansionLeft = Object.values(state.provinces).some((p) => !p.ownerId && state.tiles[p.seatTile].landmass === state.tiles[state.provinces[realm.capitalProvinceId].seatTile].landmass);
-  const chance = 0.12 * pc.w.aggression * (expansionLeft ? 0.3 : 1);
+  const temper = Math.max(0.1, 1 + traitSum(governing(state, realm), 'aggression'));
+  const chance = 0.12 * pc.w.aggression * temper * (expansionLeft ? 0.3 : 1);
   if (rand(state.rng, 'ai') >= chance) return;
   let best: { id: string; ratio: number } | null = null;
   for (const other of Object.values(state.realms).sort((a, b) => compareIds(a.id, b.id))) {
     if (!other.alive || other.id === realm.id || warBlocker(state, realm.id, other.id)) continue;
     const seen = pc.foreignArmies.filter((a) => a.ownerId === other.id).reduce((s, a) => s + armySize(a), 0);
     const estimate = Math.max(seen, ownedProvinces(state, other.id).length * 15);
-    const ratio = pc.soldiers / Math.max(1, estimate);
+    const ratio = pc.soldiers / Math.max(1, estimate) / (marriageTie(state, realm.id, other.id) ? 1.6 : 1); // Heiratsbande dämpfen
     if (!best || ratio > best.ratio) best = { id: other.id, ratio };
   }
   if (!best || best.ratio < 1.6 / pc.w.aggression) return;
@@ -254,8 +258,32 @@ function manageDiplomacy(state: GameState, pc: Perception): void {
   issue(state, realm.id, { type: 'DECLARE_WAR', targetRealmId: best.id });
 }
 
+// ---------- Dynastie ----------
+const FOCUS: Record<AiPersonality, SkillId> = { conqueror: 'military', merchant: 'administration', defender: 'military', diplomat: 'diplomacy' };
+
+function manageDynasty(state: GameState, realm: Realm): void {
+  const ruler = state.characters[realm.rulerId];
+  const court = Object.values(state.characters).filter((c) => c.alive && c.courtId === realm.id && c.dynastyId === ruler.dynastyId).sort((a, b) => compareIds(a.id, b.id));
+  for (const c of court) {
+    const age = ageOf(state, c);
+    if (!c.education && age >= LIFE.educationStart && age < LIFE.adultAge) {
+      const focus = c.id === ruler.id ? 'administration' : (court.filter((x) => x.education).length % 2 === 0 ? FOCUS[realm.personality] : 'learning');
+      issue(state, realm.id, { type: 'SET_EDUCATION', characterId: c.id, focus });
+    }
+  }
+  if (monthOf(state.turn) !== 3) return; // Heiratspolitik einmal im Jahr (April)
+  for (const c of court) {
+    if (marriageableMember(state, realm.id, c) !== null) continue;
+    const cands = marriageCandidates(state, realm.id, c.id);
+    const foreign = cands.filter((x) => x.courtId !== realm.id).map((x) => ({ x, chk: checkMarriage(state, realm.id, c.id, x.id) })).filter((o) => !o.chk.blocker && o.chk.accept);
+    const pickOne = foreign[0]?.x ?? cands.find((x) => x.courtId === realm.id && !checkMarriage(state, realm.id, c.id, x.id).blocker);
+    if (pickOne) issue(state, realm.id, { type: 'ARRANGE_MARRIAGE', characterId: c.id, spouseId: pickOne.id });
+  }
+}
+
 export function runAi(state: GameState, realm: Realm): void {
   const pc = perceive(state, realm);
+  manageDynasty(state, realm);
   manageEconomy(state, pc);
   manageTrade(state, pc);
   manageRecruitment(state, pc);

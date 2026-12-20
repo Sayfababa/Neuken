@@ -1,7 +1,7 @@
 // Spielansicht: Ressourcenleiste, Weltkarte, Zeitsteuerung, Navigation, Sheets, Dialoge.
 import { issue, type CommandPayload, type CommandResult } from '../core/commands';
 import { armiesOnTile, dateLabel, playerRealm, seasonOf } from '../core/queries';
-import type { GameState, UnitType } from '../core/types';
+import type { GameState, SkillId, UnitType } from '../core/types';
 import { MONTH_NAMES, SEASON_NAMES } from '../data/balance';
 import { RECRUIT_LOT, RECRUIT_MAX } from '../data/units';
 import { realmBalance } from '../economy/production';
@@ -16,10 +16,11 @@ import { visibleTiles } from '../simulation/visibility';
 import { explainStorageError, saveGame } from '../storage/saves';
 import { confirmDialog, el, esc, fmt, modal, signed, toast } from './dom';
 import { icon } from './icons';
-import { chroniclePanel, economyPanel, warPanel } from './panels';
+import { economyPanel, warPanel } from './panels';
+import { dynastyPanel, marriageHtml, profileHtml, type DynSub } from './dynasty';
 import { sheetHtml } from './sheet';
 
-type Tab = 'realm' | 'economy' | 'war' | 'chronicle';
+type Tab = 'realm' | 'dynasty' | 'economy' | 'war';
 
 export interface GameHooks { openMenu(game: Game): void }
 
@@ -35,6 +36,9 @@ export class Game {
   private target: { tile: number; path: number[]; months: number } | null = null;
   private recruitCount = 20;
   private tradeAmount = 100;
+  private dynSub: DynSub = 'house';
+  private treeZoom = 1;
+  private ambitionList = false;
   private busy = false;
   private eventOpen = false;
   private endShown = false;
@@ -67,7 +71,7 @@ export class Game {
     this.panel = el('div', 'panel');
     this.panel.hidden = true;
     wrap.append(modes, time, this.sheet, this.panel);
-    this.nav = el('div', 'nav', ([['realm', 'Reich'], ['economy', 'Wirtschaft'], ['war', 'Krieg'], ['chronicle', 'Chronik']] as Array<[Tab, string]>)
+    this.nav = el('div', 'nav', ([['realm', 'Reich'], ['dynasty', 'Dynastie'], ['economy', 'Wirtschaft'], ['war', 'Krieg']] as Array<[Tab, string]>)
       .map(([t, n]) => `<button data-tab="${t}">${icon(t)}<span>${n}</span></button>`).join(''));
     this.root.replaceChildren(this.top, wrap, this.nav);
     modes.addEventListener('click', (e) => {
@@ -162,7 +166,8 @@ export class Game {
     if (this.tab === 'realm') { this.panel.hidden = true; return; }
     const keep = this.panel.scrollTop;
     this.panel.hidden = false;
-    this.panel.innerHTML = this.tab === 'economy' ? economyPanel(this.state, this.tradeAmount) : this.tab === 'war' ? warPanel(this.state) : chroniclePanel(this.state);
+    this.panel.innerHTML = this.tab === 'economy' ? economyPanel(this.state, this.tradeAmount) : this.tab === 'war' ? warPanel(this.state)
+      : dynastyPanel(this.state, this.dynSub, this.treeZoom, this.ambitionList);
     this.panel.scrollTop = keep;
   }
 
@@ -251,6 +256,7 @@ export class Game {
   private onPanelClick(e: Event): void {
     const b = (e.target as HTMLElement).closest('[data-act]') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
+    if (this.onDynastyAction(b)) return;
     switch (b.dataset.act) {
       case 'labor': this.run({ type: 'SET_LABOR_MODE', mode: b.dataset.mode as never }, true); break;
       case 'tamount': this.tradeAmount = Number(b.dataset.a); this.refresh(); break;
@@ -273,6 +279,35 @@ export class Game {
         break;
       }
     }
+  }
+
+  /** Aktionen der Dynastie-Ansicht und ihrer Dialoge. Liefert true, wenn behandelt. */
+  private onDynastyAction(b: HTMLElement): boolean {
+    const id = b.dataset.id ?? '';
+    switch (b.dataset.act) {
+      case 'dsub': this.dynSub = b.dataset.s as DynSub; this.panel.scrollTop = 0; this.refresh(); return true;
+      case 'tzoom': this.treeZoom = Math.max(0.4, Math.min(1.6, this.treeZoom + Number(b.dataset.d))); this.refresh(); return true;
+      case 'amb-list': this.ambitionList = true; this.refresh(); return true;
+      case 'amb-close': this.ambitionList = false; this.refresh(); return true;
+      case 'ambition': if (this.run({ type: 'CHOOSE_AMBITION', ambitionId: id }).ok) { this.ambitionList = false; this.refresh(); } return true;
+      case 'educate': this.run({ type: 'SET_EDUCATION', characterId: id, focus: b.dataset.f as SkillId }, true); return true;
+      case 'profile': this.characterDialog(profileHtml(this.state, id)); return true;
+      case 'marry-open': this.characterDialog(marriageHtml(this.state, id)); return true;
+    }
+    return false;
+  }
+
+  /** Dialog für Profile und Heiratskandidaten; Namen darin öffnen weitere Profile. */
+  private characterDialog(html: string): void {
+    modal(html, (b, close) => {
+      const act = b.dataset.act;
+      if (act === 'close') { close(); return; }
+      if (act === 'profile') { close(); this.characterDialog(profileHtml(this.state, b.dataset.id!)); return; }
+      if (act === 'marry') {
+        close();
+        this.run({ type: 'ARRANGE_MARRIAGE', characterId: b.dataset.a!, spouseId: b.dataset.b! });
+      }
+    });
   }
 
   private timeMenu(wrap: HTMLElement): void {
@@ -325,7 +360,7 @@ export class Game {
       this.endShown = true;
       const won = st.victory.winnerId === st.playerRealmId;
       this.eventOpen = true;
-      modal(`<h2>${won ? 'Sieg' : 'Niederlage'}</h2><p class="text">${won ? 'Eure Dynastie beherrscht das Land. Die Chronik wird Euren Namen bewahren.' : 'Euer Reich ist untergegangen. Keine spielbare Fortsetzung der Dynastie besteht.'}</p>
+      modal(`<h2>${won ? 'Sieg' : 'Niederlage'}</h2><p class="text">${won ? 'Eure Dynastie beherrscht das Land. Die Chronik wird Euren Namen bewahren.' : esc(st.victory.reason ?? 'Euer Reich ist untergegangen. Keine spielbare Fortsetzung der Dynastie besteht.')}</p>
         ${won ? '<button class="primary opt" data-act="continue">Weiterspielen</button>' : ''}<button class="opt" data-act="menu">Zum Hauptmenü</button>`,
       (b, close) => { close(); this.eventOpen = false; if (b.dataset.act === 'menu') this.hooks.openMenu(this); else { st.victory.continued = true; } }, false);
       return;

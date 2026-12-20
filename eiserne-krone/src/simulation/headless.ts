@@ -22,12 +22,13 @@ export interface SimMetrics {
   realms: Array<{ name: string; alive: boolean; provinces: number; population: number; soldiers: number; gold: number; food: number; stability: number; shortageMonths: number }>;
   neutralLeft: number;
   foodShortageRealmMonths: number;
+  characters: { alive: number; total: number; successions: number; regencies: number; marriages: number; defeated: string | null };
 }
 
 export function simulate(seed: string, turns: number, shape: WorldShape = 'continent', aiPlayer = true): SimMetrics {
   const state = createNewGame({
     seed, worldShape: shape, aiCount: 3, mode: 'sandbox', rulerName: 'Testherrscher', gender: 'male', age: 30,
-    dynastyName: 'Test', kingdomId: 'rabenmark', skills: { diplomacy: 8, administration: 8, military: 8 },
+    dynastyName: 'Test', kingdomId: 'rabenmark', skills: { diplomacy: 7, administration: 7, military: 7, learning: 7 }, traits: [], successionLaw: 'primogeniture',
   });
   const errors: string[] = [];
   let shortage = 0;
@@ -43,7 +44,7 @@ export function simulate(seed: string, turns: number, shape: WorldShape = 'conti
       }
     }
     const res = advanceTurn(state);
-    if (!res.ok) { errors.push(`Runde ${state.turn}: ${res.error}`); break; }
+    if (!res.ok) { errors.push(`Runde ${state.turn}: ${res.error} ${JSON.stringify(playerPending(state))}`); break; }
     for (const r of Object.values(state.realms)) if (r.alive && r.foodShortage > 0) shortage++;
     const inv = checkInvariants(state);
     if (inv.length) { errors.push(...inv.map((e) => `Runde ${state.turn}: ${e}`)); break; }
@@ -62,6 +63,14 @@ export function simulate(seed: string, turns: number, shape: WorldShape = 'conti
     })),
     neutralLeft: Object.values(state.provinces).filter((p) => !p.ownerId).length,
     foodShortageRealmMonths: shortage,
+    characters: {
+      alive: Object.values(state.characters).filter((c) => c.alive).length,
+      total: Object.keys(state.characters).length,
+      successions: Object.values(state.characters).reduce((n, c) => n + c.reigns.length, 0) - Object.keys(state.realms).length,
+      regencies: state.chronicle.filter((e) => e.text.includes('Regentschaft für')).length,
+      marriages: state.chronicle.filter((e) => e.text.includes(' heiratete ')).length,
+      defeated: state.victory.reason,
+    },
   };
 }
 

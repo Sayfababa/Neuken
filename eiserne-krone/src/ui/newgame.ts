@@ -1,5 +1,7 @@
 // Bildschirm "Neues Spiel": Herrscher, Dynastie, Königreich, Fähigkeiten, Welt.
-import type { GameMode, SkillId, WorldShape } from '../core/types';
+import type { GameMode, SkillId, SuccessionLaw, TraitId, WorldShape } from '../core/types';
+import { SKILL_EFFECTS, SKILL_NAMES, SUCCESSION_LAWS } from '../data/dynasty';
+import { TRAITS, TRAIT_IDS } from '../data/traits';
 import { BALANCE, MAX_AI } from '../data/balance';
 import { KINGDOMS } from '../data/kingdoms';
 import { createNewGame, randomSeed, validateNewGame, type NewGameOptions } from '../simulation/newgame';
@@ -8,17 +10,14 @@ import type { GameState } from '../core/types';
 import { el, esc, toast } from './dom';
 import { crestSvg } from './heraldry';
 
-const SKILL_NAMES: Record<SkillId, [string, string]> = {
-  diplomacy: ['Diplomatie', 'Bessere Chancen bei Friedensverhandlungen'],
-  administration: ['Verwaltung', 'Mehr Steuern und höhere Stabilität'],
-  military: ['Militär', 'Stärkere Führung in Schlachten'],
-};
+const SKILLS = Object.keys(SKILL_NAMES) as SkillId[];
 
 export function showNewGame(root: HTMLElement, onBack: () => void, onStart: (s: GameState) => void): void {
   const o: NewGameOptions = {
     seed: randomSeed(), worldShape: 'continent', aiCount: MAX_AI.small, mode: 'conquest',
     rulerName: 'Konrad', gender: 'male', age: 28, dynastyName: 'von Eschenfels', kingdomId: 'rabenmark',
-    skills: { diplomacy: 8, administration: 8, military: 8 },
+    skills: { diplomacy: 8, administration: 8, military: 7, learning: 7 },
+    traits: ['dutiful'], successionLaw: 'primogeniture',
   };
   const page = el('div', 'page');
   root.replaceChildren(page);
@@ -47,10 +46,24 @@ export function showNewGame(root: HTMLElement, onBack: () => void, onStart: (s: 
       <div class="card">
         <h3>Fähigkeiten</h3>
         <p class="muted">${used()} von ${BALANCE.ruler.skillPoints} Punkten verteilt (je ${BALANCE.ruler.skillMin}–${BALANCE.ruler.skillMax}).</p>
-        ${(Object.keys(SKILL_NAMES) as SkillId[]).map((s) => `<div class="stepper"><span>${SKILL_NAMES[s][0]}<br><small>${SKILL_NAMES[s][1]}</small></span>
-          <button data-act="dec" data-skill="${s}" aria-label="${SKILL_NAMES[s][0]} senken" ${o.skills[s] <= BALANCE.ruler.skillMin ? 'disabled' : ''}>−</button>
+        ${SKILLS.map((s) => `<div class="stepper"><span>${SKILL_NAMES[s]}<br><small>${SKILL_EFFECTS[s]}</small></span>
+          <button data-act="dec" data-skill="${s}" aria-label="${SKILL_NAMES[s]} senken" ${o.skills[s] <= BALANCE.ruler.skillMin ? 'disabled' : ''}>−</button>
           <b>${o.skills[s]}</b>
-          <button data-act="inc" data-skill="${s}" aria-label="${SKILL_NAMES[s][0]} erhöhen" ${o.skills[s] >= BALANCE.ruler.skillMax || used() >= BALANCE.ruler.skillPoints ? 'disabled' : ''}>+</button></div>`).join('')}
+          <button data-act="inc" data-skill="${s}" aria-label="${SKILL_NAMES[s]} erhöhen" ${o.skills[s] >= BALANCE.ruler.skillMax || used() >= BALANCE.ruler.skillPoints ? 'disabled' : ''}>+</button></div>`).join('')}
+      </div>
+      <div class="card">
+        <h3>Persönlichkeit</h3>
+        <p class="muted">Bis zu ${BALANCE.ruler.maxTraits} Merkmale; Gegensätze schließen sich aus. Gewählt: ${o.traits.map((t) => TRAITS[t].name).join(', ') || 'keine'}.</p>
+        <div class="chips">${TRAIT_IDS.map((t) => {
+          const sel = o.traits.includes(t);
+          const blocked = !sel && (o.traits.length >= BALANCE.ruler.maxTraits || o.traits.includes(TRAITS[t].opposite as TraitId));
+          return `<button class="chip ${sel ? 'sel' : ''}" data-act="trait" data-t="${t}" ${blocked ? 'disabled' : ''}><span>${TRAITS[t].name}<br><small>${esc(TRAITS[t].text)}</small></span></button>`;
+        }).join('')}</div>
+      </div>
+      <div class="card">
+        <h3>Erbfolge</h3>
+        <label for="ng-law">Erbgesetz des Reiches</label><select id="ng-law">${(Object.keys(SUCCESSION_LAWS) as SuccessionLaw[]).map((l) => `<option value="${l}" ${l === o.successionLaw ? 'selected' : ''}>${SUCCESSION_LAWS[l].name}</option>`).join('')}</select>
+        <p class="muted">${esc(SUCCESSION_LAWS[o.successionLaw].text)} Ehepartner und Kinder entstehen passend zum Alter.</p>
       </div>
       <div class="card">
         <h3>Welt</h3>
@@ -74,6 +87,7 @@ export function showNewGame(root: HTMLElement, onBack: () => void, onStart: (s: 
     o.worldShape = v('ng-shape') as WorldShape;
     o.mode = v('ng-mode') as GameMode;
     o.seed = v('ng-seed').trim() || randomSeed();
+    o.successionLaw = v('ng-law') as SuccessionLaw;
   };
   page.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
@@ -86,6 +100,7 @@ export function showNewGame(root: HTMLElement, onBack: () => void, onStart: (s: 
     if (act === 'inc') o.skills[b.dataset.skill as SkillId]++;
     if (act === 'dec') o.skills[b.dataset.skill as SkillId]--;
     if (act === 'reseed') o.seed = randomSeed();
+    if (act === 'trait') { const t = b.dataset.t as TraitId; o.traits = o.traits.includes(t) ? o.traits.filter((x) => x !== t) : [...o.traits, t]; }
     if (act === 'start') {
       const err = validateNewGame(o);
       if (err) { toast(err, true); return; }
