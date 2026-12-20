@@ -16,6 +16,7 @@ import { enemyOf, occupiedBy, warScore } from '../military/war';
 import { stabilityTarget } from '../simulation/turn';
 import { seasonOf } from '../core/queries';
 import { esc, fmt, signed } from './dom';
+import { icon } from './icons';
 import { crestSvg } from './heraldry';
 import { RES_NAMES } from './sheet';
 
@@ -24,10 +25,14 @@ const SEP = '<span></span><span></span>';
 export function economyPanel(st: GameState, tradeAmount: number): string {
   const realm = playerRealm(st);
   const bal = realmBalance(st, realm.id);
-  const rows = RESOURCE_IDS.map((r) => {
-    const extra = r === 'gold' ? ` · Steuern +${bal.taxes} · Unterhalt −${bal.upkeep.buildings + bal.upkeep.soldiers}` : r === 'food' ? ` · Verbrauch −${bal.consumption.civilians + bal.consumption.soldiers}` : '';
-    return `<span>${RES_NAMES[r]} <small>(Produktion ${bal.production[r]}${extra})</small></span><span>${realm.resources[r]} <b class="${bal.net[r] >= 0 ? 'pos' : 'neg'}">${signed(bal.net[r])}</b></span>`;
-  }).join('');
+  const lines: Record<string, string> = {
+    gold: `Steuern +${bal.taxes} · Märkte +${bal.production.gold} · Unterhalt −${bal.upkeep.buildings + bal.upkeep.soldiers}`,
+    food: `Ernte und Fang +${bal.production.food} · Volk und Heer essen −${bal.consumption.civilians + bal.consumption.soldiers}`,
+    wood: `Holzfäller +${bal.production.wood}`, stone: `Steinbrüche +${bal.production.stone}`, iron: `Minen +${bal.production.iron}`,
+  };
+  const rows = `<div class="bcards">${RESOURCE_IDS.map((r) => `<div class="bcard"><svg viewBox="0 0 24 24" class="bigicon">${icon(r).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>
+    <b>${RES_NAMES[r]}</b><span style="font-size:1.3rem;color:#f1e3c0">${realm.resources[r]}</span><span class="${bal.net[r] >= 0 ? 'pos' : 'neg'}">${signed(bal.net[r])} im Monat</span>
+    <small>${lines[r]}</small></div>`).join('')}</div>`;
   const provs = ownedProvinces(st, realm.id);
   const totPop = provs.reduce((s, p) => s + p.population, 0);
   const totWf = provs.reduce((s, p) => s + workforce(p), 0);
@@ -36,8 +41,8 @@ export function economyPanel(st: GameState, tradeAmount: number): string {
   const modes: Array<[string, string]> = [['balanced', 'Ausgewogen'], ['food', 'Nahrung zuerst'], ['manual', 'Manuell']];
   const target = stabilityTarget(st, realm);
   return `<div class="inner"><h2>Wirtschaft</h2>
-    <div class="card"><h3>Monatsbilanz (${SEASON_NAMES[seasonOf(st.turn)]})</h3><div class="kv">${rows}</div>
-      <p class="muted">Lagergrenzen: ${RESOURCE_IDS.map((r) => `${RES_NAMES[r]} ${fmt(BALANCE.economy.storageLimit[r])}`).join(', ')}. Jahreszeiten verändern Ernte und Fischfang (Herbst ×1,5, Winter ×0,6).</p></div>
+    <div class="card"><h3>Schatzkammer und Speicher · ${SEASON_NAMES[seasonOf(st.turn)]}</h3>${rows}
+      <p class="muted">Der Herbst bringt die reichste Ernte (×1,5), der Winter die ärmste (×0,6). Lager fassen höchstens ${RESOURCE_IDS.map((r) => `${fmt(BALANCE.economy.storageLimit[r])} ${RES_NAMES[r]}`).join(', ')}.</p></div>
     <div class="card"><h3>Reich</h3><div class="kv">
       <span>Stabilität (Ziel)</span><span>${Math.round(realm.stability)} (${Math.round(target)})</span>
       <span>Legitimität</span><span>${realm.legitimacy}</span><span>Prestige</span><span>${realm.prestige}</span>

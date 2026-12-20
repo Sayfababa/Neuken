@@ -45,28 +45,42 @@ async function flow(width, height, tag) {
   await page.click('[data-act=start]');
   await page.waitForSelector('.topbar .res');
   await page.waitForTimeout(300);
+  check(`${tag}: Begrüßungsbrief`, await page.locator('.modal h2').count() === 1);
+  await page.screenshot({ path: join(out, `${tag}-2b-intro.png`) });
+  await page.click('.modal [data-act=ok]');
   await page.screenshot({ path: join(out, `${tag}-3-map.png`) });
   const st = () => page.evaluate(() => window.__ek.state());
   let s = await st();
   check(`${tag}: neues Spiel gestartet`, !!s && s.turn === 0);
   // Feld wählen: Tippe auf den Verwaltungssitz der Hauptstadt (Karte ist darauf zentriert)
   const box = await page.locator('.mapwrap canvas').boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const seat = await page.evaluate(() => { const s = window.__ek.state(); return window.__ek.tileScreen(s.provinces[s.realms.k1.capitalProvinceId].seatTile); });
+  await page.mouse.click(box.x + seat.x, box.y + seat.y);
   await page.waitForSelector('.sheet:not([hidden]) h2');
   const title = await page.textContent('.sheet h2');
   check(`${tag}: Provinz ausgewählt`, title.length > 0, title.trim());
   await page.screenshot({ path: join(out, `${tag}-4-sheet.png`) });
   // Bauen: Markt am Verwaltungssitz
   const goldBefore = s.realms.k1.resources.gold;
+  await page.click('.sheet [data-act=stab][data-t=build]');
   const buildBtn = page.locator('.sheet [data-act=build]:not([disabled])').first();
   const canBuild = await buildBtn.count();
   if (canBuild) await buildBtn.click();
   s = await st();
   check(`${tag}: Gebäude in Auftrag`, canBuild > 0 && s.realms.k1.resources.gold < goldBefore && Object.values(s.buildings).some((b) => b.buildMonthsLeft > 0 && b.realmId === 'k1'));
   // Rekrutieren: 20 Bauernmiliz
+  await page.click('.sheet [data-act=stab][data-t=troops]');
   await page.locator('.sheet [data-act=recruit][data-unit=militia]').click();
   s = await st();
   check(`${tag}: Rekrutierung in Ausbildung`, Object.values(s.recruitments).length === 1);
+  // Kanzler: gibt einen konkreten Rat und springt zum Bauplatz
+  await page.click('.sheet [data-act=close]');
+  const advice = await page.textContent('.advisor .txt');
+  check(`${tag}: Kanzler rät`, /Bauernhof|Hände|herrenlos|Bauleute|Ambition|Erziehung|Kornkammern|Heer/.test(advice), advice.slice(0, 60));
+  await page.click('.advisor [data-act=adv-go]');
+  await page.waitForSelector('.sheet:not([hidden]) .bcard.hl, .sheet:not([hidden]) h2');
+  check(`${tag}: Rat führt zum Ziel`, await page.locator('.sheet:not([hidden])').count() === 1);
+  await page.click('.sheet [data-act=close]');
   // Armee bewegen: Ziel = Verwaltungssitz einer herrenlosen Nachbarprovinz (oder beliebiges Feld)
   const army = Object.values(s.armies).find((a) => a.ownerId === 'k1');
   const target = await page.evaluate((armyId) => {
@@ -118,7 +132,7 @@ async function flow(width, height, tag) {
   await page.waitForSelector('.topbar .res');
   const s2 = await st();
   check(`${tag}: Fortsetzen nach Neuladen`, s2 && s2.turn === turnSaved, `Monat ${s2?.turn}`);
-  const small = await page.evaluate(() => [...document.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && (r.height < 44 || r.width < 44); }).map((b) => b.textContent.trim()).slice(0, 5));
+  const small = await page.evaluate(() => [...document.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && (r.height < 44 || r.width < 44); }).map((b) => `${b.className}|${b.dataset.act}|${Math.round(b.getBoundingClientRect().width)}x${Math.round(b.getBoundingClientRect().height)}`).slice(0, 5));
   check(`${tag}: Touch-Ziele ≥ 44 px`, small.length === 0, small.join(', '));
   check(`${tag}: keine Konsolenfehler`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
@@ -137,6 +151,7 @@ async function dynastyFlow() {
   await page.click('[data-act=trait][data-t=brave]');
   await page.click('[data-act=start]');
   await page.waitForSelector('.topbar .res');
+  await page.click('.modal [data-act=ok]');
   await page.click('.nav [data-tab=dynasty]');
   await page.waitForSelector('.panel [data-act=dsub]');
   let s = await page.evaluate(() => window.__ek.state());

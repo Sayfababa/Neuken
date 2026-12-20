@@ -5,7 +5,8 @@ import { armySize, compareIds } from '../core/queries';
 import type { GameState } from '../core/types';
 import { TERRAIN, isWater } from '../data/terrain';
 import { visibleTiles } from '../simulation/visibility';
-import { drawBuildingMark, drawSettlement, drawTerrainGlyph } from './glyphs';
+import { drawBuildingMark, drawSettlement, drawTerrainGlyph, jitter } from './glyphs';
+import { fxRandom } from '../core/rng';
 
 export type MapMode = 'political' | 'terrain' | 'resources';
 export const S = 36; // Hex-Radius in Weltpixeln
@@ -28,6 +29,8 @@ export class MapRenderer {
   private cache: { canvas: HTMLCanvasElement; scale: number } | null = null;
   private raf = 0;
   lastFrameMs = 0;
+  /** Zusätzlicher Spielraum unten (Anteil der Höhe), solange ein Panel den unteren Bereich verdeckt. */
+  bottomSlack = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -69,15 +72,19 @@ export class MapRenderer {
   minZoom(): number {
     if (!this.state) return 0.3;
     const ws = this.worldSize();
-    return Math.max(0.2, Math.min(this.w / ws.w, this.h / ws.h) * 0.95);
+    // Die Karte füllt den Bildschirm stets aus (kein leerer Rand)
+    return Math.max(0.2, Math.max(this.w / ws.w, this.h / ws.h));
   }
 
   clampCam(): void {
     if (!this.state) return;
     const ws = this.worldSize();
     this.cam.zoom = Math.max(this.minZoom(), Math.min(3, this.cam.zoom));
-    this.cam.x = Math.max(0, Math.min(ws.w, this.cam.x));
-    this.cam.y = Math.max(-ws.h * 0.3, Math.min(ws.h * 1.3, this.cam.y));
+    const hw = this.w / 2 / this.cam.zoom;
+    const hh = this.h / 2 / this.cam.zoom;
+    this.cam.x = ws.w <= hw * 2 ? ws.w / 2 : Math.max(hw, Math.min(ws.w - hw, this.cam.x));
+    // unten etwas Spielraum, damit Felder über dem Auswahl-Panel liegen können
+    this.cam.y = Math.max(hh, Math.min(ws.h - hh + this.h * this.bottomSlack / this.cam.zoom, this.cam.y));
   }
 
   focusTile(index: number, zoom?: number): void {
@@ -95,10 +102,16 @@ export class MapRenderer {
     const sy = (c.y - this.cam.y) * this.cam.zoom + this.h / 2;
     const limit = this.h * (1 - coveredFraction) - S * this.cam.zoom;
     if (sy <= limit && sy > S * this.cam.zoom) return;
+    this.bottomSlack = coveredFraction;
     const want = this.h * (1 - coveredFraction) * 0.45;
     this.cam.y = c.y - (want - this.h / 2) / this.cam.zoom;
     this.clampCam();
     this.requestDraw();
+  }
+
+  worldToScreen(index: number): { x: number; y: number } {
+    const c = this.center(index);
+    return { x: (c.x - this.cam.x) * this.cam.zoom + this.w / 2, y: (c.y - this.cam.y) * this.cam.zoom + this.h / 2 };
   }
 
   screenToWorld(sx: number, sy: number): { x: number; y: number } {
@@ -140,39 +153,153 @@ export class MapRenderer {
     ctx.closePath();
   }
 
+  /** Kornige Papierstruktur (einmal erzeugt, nicht spielrelevanter Grafikzufall). */
+  private grainPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const g = c.getContext('2d')!;
+    const img = g.createImageData(96, 96);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 128 + (fxRandom() - 0.5) * 70;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    return ctx.createPattern(c, 'repeat');
+  }
+
+  private edgeNeighbor(index: number, e: number): number {
+    const st = this.state!;
+    const t = st.tiles[index];
+    const d = AXIAL_DIRECTIONS[EDGE_TO_DIRECTION[e]];
+    return indexOf(st.world, t.q + d.q, t.r + d.r);
+  }
+
+  /** Gemalte Geländeebene: Tiefwasser, nahtloses Land mit weichen Übergängen, Küsten, Flüsse, Symbole. */
   private drawTerrain(ctx: CanvasRenderingContext2D, glyphs: boolean): void {
     const st = this.state!;
     const ws = this.worldSize();
-    ctx.fillStyle = TERRAIN.sea.color;
+    const sea = ctx.createRadialGradient(ws.w / 2, ws.h / 2, ws.h * 0.2, ws.w / 2, ws.h / 2, ws.w * 0.75);
+    sea.addColorStop(0, '#1d2e3a');
+    sea.addColorStop(1, '#0b141b');
+    ctx.fillStyle = sea;
     ctx.fillRect(0, 0, ws.w, ws.h);
+    const water = (i: number) => i < 0 || isWater(st.tiles[i].terrain);
+    // Flachwasser an Küsten
     for (const t of st.tiles) {
-      this.hexPath(ctx, t.index);
-      const f = t.terrain === 'grassland' || t.terrain === 'farmland' ? Math.round((t.fertility - 0.6) * 30) : 0;
-      ctx.fillStyle = shade(TERRAIN[t.terrain].color, f);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      if (!isWater(t.terrain)) continue;
+      const nearLand = [0, 1, 2, 3, 4, 5].some((e) => !water(this.edgeNeighbor(t.index, e)));
+      if (!nearLand && t.terrain !== 'lake') continue;
+      const c = this.center(t.index);
+      const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, S * 1.35);
+      g.addColorStop(0, t.terrain === 'lake' ? 'rgba(62,92,108,.95)' : 'rgba(52,82,96,.85)');
+      g.addColorStop(1, 'rgba(40,64,78,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(c.x, c.y, S * 1.35, 0, Math.PI * 2); ctx.fill();
     }
-    // Flüsse
-    ctx.strokeStyle = '#4f7590';
-    ctx.lineCap = 'round';
-    ctx.lineWidth = S * 0.13;
+    // Land: leicht vergrößerte Felder ohne Kanten, dann weiche Farbflecken für fließende Übergänge
+    const landColor = (t: (typeof st.tiles)[number]) => {
+      const f = t.terrain === 'grassland' || t.terrain === 'farmland' ? Math.round((t.fertility - 0.6) * 30) : 0;
+      const h = Math.round((t.height - 0.5) * 24);
+      return shade(TERRAIN[t.terrain].color, f + h + Math.round((jitter(t.index, 7) - 0.5) * 10));
+    };
     for (const t of st.tiles) {
-      if (!t.river) continue;
-      const a = this.center(t.index);
-      for (const d of AXIAL_DIRECTIONS.slice(0, 3)) {
-        const n = indexOf(st.world, t.q + d.q, t.r + d.r);
-        if (n >= 0 && st.tiles[n].river) { const b = this.center(n); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      if (isWater(t.terrain)) continue;
+      this.hexPath(ctx, t.index, -1.2);
+      ctx.fillStyle = landColor(t);
+      ctx.fill();
+    }
+    ctx.save();
+    this.landClip(ctx);
+    for (const t of st.tiles) {
+      if (isWater(t.terrain)) continue;
+      const c = this.center(t.index);
+      const g = ctx.createRadialGradient(c.x, c.y, S * 0.2, c.x, c.y, S * 1.25);
+      g.addColorStop(0, withAlpha(rgbToHex(landColor(t)), 0.55));
+      g.addColorStop(1, withAlpha(rgbToHex(landColor(t)), 0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(c.x, c.y, S * 1.25, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    // Licht von links oben: helle Hänge, dunkle Senken
+    for (const t of st.tiles) {
+      if (isWater(t.terrain)) continue;
+      const c = this.center(t.index);
+      const g = ctx.createLinearGradient(c.x - S, c.y - S, c.x + S, c.y + S);
+      g.addColorStop(0, 'rgba(255,240,200,0.07)');
+      g.addColorStop(1, 'rgba(0,0,0,0.12)');
+      this.hexPath(ctx, t.index, -1.2);
+      ctx.fillStyle = g;
+      ctx.fill();
+    }
+    // Küstenlinie: Sandsaum, dunkle Kante, Gischt
+    ctx.lineCap = 'round';
+    for (const t of st.tiles) {
+      if (isWater(t.terrain)) continue;
+      const c = this.center(t.index);
+      const pts = hexCorners(c.x, c.y, S);
+      for (let e = 0; e < 6; e++) {
+        if (!water(this.edgeNeighbor(t.index, e))) continue;
+        const [a, b] = [pts[e], pts[(e + 1) % 6]];
+        const seg = (w: number, color: string, inset: number) => {
+          const ax = a[0] + (c.x - a[0]) * inset; const ay = a[1] + (c.y - a[1]) * inset;
+          const bx = b[0] + (c.x - b[0]) * inset; const by = b[1] + (c.y - b[1]) * inset;
+          ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        };
+        seg(S * 0.22, 'rgba(176,152,104,0.55)', 0.08);
+        seg(S * 0.06, 'rgba(30,22,14,0.75)', 0);
+        seg(S * 0.05, 'rgba(210,225,225,0.28)', -0.12);
       }
-      for (const d of AXIAL_DIRECTIONS) {
-        const n = indexOf(st.world, t.q + d.q, t.r + d.r);
-        if (n >= 0 && isWater(st.tiles[n].terrain) && st.tiles[n].height < t.height) {
-          const b = this.center(n); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo((a.x + b.x) / 2, (a.y + b.y) / 2); ctx.stroke(); break;
+    }
+    // Flüsse als geschwungene Linien
+    const river = (draw: (w: number, col: string) => void) => { draw(S * 0.2, 'rgba(18,28,34,0.8)'); draw(S * 0.12, '#4d7590'); };
+    river((w, col) => {
+      ctx.strokeStyle = col; ctx.lineWidth = w;
+      for (const t of st.tiles) {
+        if (!t.river) continue;
+        const a = this.center(t.index);
+        for (const d of AXIAL_DIRECTIONS) {
+          const n = indexOf(st.world, t.q + d.q, t.r + d.r);
+          if (n < 0) continue;
+          const nt = st.tiles[n];
+          if ((nt.river && n > t.index) || (isWater(nt.terrain) && nt.height < t.height)) {
+            const b = this.center(n);
+            const end = isWater(nt.terrain) ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : b;
+            const mx = (a.x + end.x) / 2 + (jitter(t.index, n) - 0.5) * S * 0.5;
+            const my = (a.y + end.y) / 2 + (jitter(n, t.index) - 0.5) * S * 0.5;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, end.x, end.y); ctx.stroke();
+          }
         }
       }
+    });
+    // Papierkorn
+    const pat = this.grainPattern(ctx);
+    if (pat) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, ws.w, ws.h);
+      ctx.restore();
     }
-    if (glyphs) for (const t of st.tiles) { const c = this.center(t.index); drawTerrainGlyph(ctx, t.terrain, c.x, c.y, S, t.index); }
+    if (glyphs) {
+      // von oben nach unten zeichnen, damit Berge und Bäume einander überlappen
+      for (const t of st.tiles) { const c = this.center(t.index); drawTerrainGlyph(ctx, t.terrain, c.x, c.y, S, t.index); }
+    }
+  }
+
+  private landClip(ctx: CanvasRenderingContext2D): void {
+    const st = this.state!;
+    ctx.beginPath();
+    for (const t of st.tiles) {
+      if (isWater(t.terrain)) continue;
+      const c = this.center(t.index);
+      const pts = hexCorners(c.x, c.y, S + 1.2);
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let k = 1; k < 6; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+      ctx.closePath();
+    }
+    ctx.clip();
   }
 
   draw(): void {
@@ -198,7 +325,7 @@ export class MapRenderer {
       const p = st.provinces[t.provinceId];
       if (this.mode === 'political' && p.ownerId) {
         this.hexPath(ctx, t.index);
-        ctx.fillStyle = withAlpha(st.realms[p.ownerId].color, 0.32);
+        ctx.fillStyle = withAlpha(st.realms[p.ownerId].color, 0.17);
         ctx.fill();
         if (p.controllerId && p.controllerId !== p.ownerId) this.hatch(ctx, t.index, st.realms[p.controllerId].color);
       }
@@ -209,21 +336,37 @@ export class MapRenderer {
         if (t.iron) { const c = this.center(t.index); ctx.fillStyle = '#9aa5ad'; ctx.beginPath(); ctx.arc(c.x + S * 0.42, c.y - S * 0.3, S * 0.12, 0, Math.PI * 2); ctx.fill(); }
       }
     }
-    // 3. Grenzen: Provinzen dünn, Reiche kräftig in Reichsfarbe
+    // 3. Grenzen: Provinzgrenzen als feine Tintenpunkte, Reichsgrenzen als leuchtendes Band in Reichsfarbe
+    const realmSegs: Array<[number, number, number, number, string]> = [];
+    ctx.setLineDash([S * 0.08, S * 0.1]);
+    ctx.strokeStyle = 'rgba(25,18,10,0.6)';
+    ctx.lineWidth = S * 0.035;
+    ctx.beginPath();
     for (const t of st.tiles) {
       if (!t.provinceId || !inView(t.index)) continue;
       const p = st.provinces[t.provinceId];
       const c = this.center(t.index);
       const pts = hexCorners(c.x, c.y, S);
       for (let e = 0; e < 6; e++) {
-        const d = AXIAL_DIRECTIONS[EDGE_TO_DIRECTION[e]];
-        const n = indexOf(st.world, t.q + d.q, t.r + d.r);
+        const n = this.edgeNeighbor(t.index, e);
         const np = n >= 0 && st.tiles[n].provinceId ? st.provinces[st.tiles[n].provinceId!] : null;
         if (np && np.id === p.id) continue;
-        const realmEdge = !np || np.ownerId !== p.ownerId;
-        if (realmEdge && p.ownerId) { ctx.strokeStyle = st.realms[p.ownerId].color; ctx.lineWidth = S * 0.14; }
-        else { ctx.strokeStyle = 'rgba(20,16,10,0.55)'; ctx.lineWidth = S * 0.04; }
-        ctx.beginPath(); ctx.moveTo(pts[e][0], pts[e][1]); ctx.lineTo(pts[(e + 1) % 6][0], pts[(e + 1) % 6][1]); ctx.stroke();
+        const [a, b] = [pts[e], pts[(e + 1) % 6]];
+        if ((!np || np.ownerId !== p.ownerId) && p.ownerId) {
+          // leicht nach innen versetzt, damit beide Reichsfarben nebeneinander sichtbar sind
+          const k = 0.1;
+          realmSegs.push([a[0] + (c.x - a[0]) * k, a[1] + (c.y - a[1]) * k, b[0] + (c.x - b[0]) * k, b[1] + (c.y - b[1]) * k, st.realms[p.ownerId].color]);
+        } else if (np && n > t.index) { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+      }
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineCap = 'round';
+    for (const [w, alpha, dark] of [[0.34, 0.28, false], [0.13, 0.85, true], [0.07, 1, false]] as const) {
+      for (const [x1, y1, x2, y2, col] of realmSegs) {
+        ctx.strokeStyle = dark ? 'rgba(10,8,6,0.85)' : withAlpha(lighten(col, alpha === 1 ? 40 : 0), alpha);
+        ctx.lineWidth = S * w;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       }
     }
     // 4. Siedlungen und Gebäude
@@ -243,11 +386,37 @@ export class MapRenderer {
         drawBuildingMark(ctx, b.type, c.x, c.y + S * 0.42, S, b.buildMonthsLeft > 0 && !b.upgrading);
       }
     }
-    // 5. Nebel des Krieges
+    // 5. Nebel des Krieges: dunkle Wolken mit weichem Rand und hellen Schwaden statt Kästchen
+    const fog = st.tiles.filter((t) => inView(t.index) && !this.explored.has(t.index));
+    for (const t of fog) {
+      const c = this.center(t.index);
+      const g = ctx.createRadialGradient(c.x, c.y, S * 0.6, c.x, c.y, S * 1.7);
+      g.addColorStop(0, 'rgba(14,13,11,1)');
+      g.addColorStop(1, 'rgba(14,13,11,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(c.x, c.y, S * 1.7, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const t of fog) {
+      this.hexPath(ctx, t.index, -1.5);
+      ctx.fillStyle = '#0e0d0b';
+      ctx.fill();
+    }
+    for (const t of fog) {
+      if (jitter(t.index, 51) > 0.55) continue;
+      const c = this.center(t.index);
+      const ox = (jitter(t.index, 52) - 0.5) * S;
+      const oy = (jitter(t.index, 53) - 0.5) * S;
+      const g = ctx.createRadialGradient(c.x + ox, c.y + oy, 0, c.x + ox, c.y + oy, S * 1.4);
+      g.addColorStop(0, 'rgba(70,66,58,0.16)');
+      g.addColorStop(1, 'rgba(70,66,58,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(c.x + ox, c.y + oy, S * 1.4, 0, Math.PI * 2); ctx.fill();
+    }
     for (const t of st.tiles) {
-      if (!inView(t.index)) continue;
-      if (!this.explored.has(t.index)) { this.hexPath(ctx, t.index); ctx.fillStyle = '#16140f'; ctx.fill(); ctx.strokeStyle = '#211e17'; ctx.lineWidth = 1; ctx.stroke(); }
-      else if (!this.visible.has(t.index)) { this.hexPath(ctx, t.index); ctx.fillStyle = 'rgba(16,16,14,0.45)'; ctx.fill(); }
+      if (!inView(t.index) || !this.explored.has(t.index) || this.visible.has(t.index)) continue;
+      this.hexPath(ctx, t.index, -1);
+      ctx.fillStyle = 'rgba(14,13,11,0.38)';
+      ctx.fill();
     }
     // 6. Auswahl und Marschweg
     if (this.sel.tile !== null) { this.hexPath(ctx, this.sel.tile, S * 0.06); ctx.strokeStyle = '#f2dc9b'; ctx.lineWidth = S * 0.09; ctx.stroke(); }
@@ -279,14 +448,14 @@ export class MapRenderer {
     // 8. Beschriftungen nach Zoomstufe
     ctx.textAlign = 'center';
     if (z >= 0.85) {
-      ctx.font = `600 ${S * 0.3}px 'EB Garamond', Georgia, serif`;
+      ctx.font = `italic 600 ${S * 0.32}px 'EB Garamond', Georgia, serif`;
       for (const p of Object.values(st.provinces)) {
         if (!this.explored.has(p.seatTile) || !inView(p.seatTile)) continue;
         const c = this.center(p.seatTile);
         label(ctx, p.name, c.x, c.y + S * 0.74);
       }
     } else {
-      ctx.font = `700 ${Math.min(S * 1.1, 15 / z)}px Cinzel, Georgia, serif`;
+      ctx.font = `700 ${Math.min(S * 1.1, 16 / z)}px Cinzel, Georgia, serif`;
       for (const r of Object.values(st.realms)) {
         if (!r.alive) continue;
         const cap = st.provinces[r.capitalProvinceId];
@@ -295,6 +464,13 @@ export class MapRenderer {
         label(ctx, r.name, c.x, c.y + S * 0.95);
       }
     }
+    // 9. Vignette (Bildschirmraum)
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const vg = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.35, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, this.w, this.h);
     this.lastFrameMs = performance.now() - t0;
   }
 
@@ -329,11 +505,18 @@ export class MapRenderer {
 }
 
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
-  ctx.lineWidth = 3.5;
-  ctx.strokeStyle = 'rgba(10,9,7,0.9)';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(12,10,7,0.85)';
   ctx.strokeText(text, x, y);
-  ctx.fillStyle = '#efe2c2';
+  ctx.fillStyle = '#ecdcb6';
   ctx.fillText(text, x, y);
+}
+
+function lighten(hex: string, amt: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v: number) => Math.max(0, Math.min(255, v + amt)).toString(16).padStart(2, '0');
+  return `#${c(n >> 16)}${c((n >> 8) & 255)}${c(n & 255)}`;
 }
 
 function shade(hex: string, amt: number): string {
@@ -345,4 +528,9 @@ function shade(hex: string, amt: number): string {
 export function withAlpha(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+function rgbToHex(rgb: string): string {
+  const m = rgb.match(/\d+/g)!.map(Number);
+  return '#' + m.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('');
 }

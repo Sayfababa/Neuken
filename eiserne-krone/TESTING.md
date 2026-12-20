@@ -8,7 +8,7 @@
 | `npm run build && npm run e2e` | Playwright-Durchlauf im echten Chromium auf vier Viewports |
 | `npm run sim -- 100 4 [form]` | Headless-Balancing-Simulator, nur KI, druckt Kennzahlen, Exit-Code ≠ 0 bei Invariantenfehlern |
 
-## Abdeckung (Vitest, 63 Tests)
+## Abdeckung (Vitest, 67 Tests)
 - **core**: Offset↔axial, Nachbarn (Anzahl, Symmetrie), Distanz, Pixel↔Hex, RNG-Determinismus, unabhängige Ströme,
   Serialisierbarkeit des RNG-Zustands, Wertebereiche.
 - **world**: gleicher Seed = gleiche Welt, verschiedene Seeds verschieden; je Weltform 5 Seeds: Invarianten, Provinzen
@@ -29,10 +29,11 @@
   minderjähriger Erbe mit Regent und Mündigkeit; Erlöschen (Spieler verliert, KI neues Haus); Heiratsregeln, Bewertung
   fremder Höfe, Krieg verhindert Heirat; Geburten und Erziehung; Erinnerungen (Verblassen, Obergrenze, Loyalität);
   Merkmalswirkung (Gier → Steuern); Ambition wählen/erfüllen; Migration eines echten Version-1-Spielstands; Aufräumen.
+- **advisor**: erster Rat ist ein gültiger Bauplatz, Hunger wird dringend gemeldet, Landnahme bei starkem Heer, nichts nach Niederlage.
 - **events**: jedes Ereignis hat eine Option ohne Voraussetzungen.
 - **simulation**: 5 Weltformen × 3 Seeds × 60 Runden + 1 × 100 Runden, nur KI, Invarianten nach jeder Runde.
 
-## E2E (`tests/e2e/run.mjs`, 70 Prüfungen)
+## E2E (`tests/e2e/run.mjs`, 82 Prüfungen)
 Dynastie-Ablauf (390×844): Neues Spiel mit Merkmal → Dynastie → Ambition wählen → Stammbaum → Profil → Heirat →
 Herrscher stirbt (Testschnittstelle) → Nachfolger → Monate → Invarianten → Chronik → Speichern in Platz 2 → Neuladen → Laden.
 

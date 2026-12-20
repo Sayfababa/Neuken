@@ -1,20 +1,22 @@
 # PROJECT_STATUS
 
-**Aktuelle Phase:** Phase 2 (Dynastische Identität) fertiggestellt; Abnahme durch den Auftraggeber auf dem iPhone steht für Phase 1 und 2 aus.
+**Aktuelle Phase:** Überarbeitung von Atmosphäre und Führung nach Rückmeldung des Auftraggebers (0.3.0); danach Phase 3.
 **Stand:** 20.12.2026 (Phase 2)
 
 ## Erledigt
 - Phase 0: Projekt (Vite + TypeScript, Vitest), Dokumentation, Datenmodell, Command-System, RNG-Ströme, Invarianten.
 - Phase 1: spielbarer Kreislauf Neues Spiel → Welt → Provinz wählen → Produktion → Arbeitskräfte → Bauen → Ausbilden →
   Armee bewegen → Land nehmen / Krieg → KI reagiert → Nächster Monat → Speichern → Laden. Details je Kapitel in GAME_DESIGN.md.
+- 0.3.0 (Rückmeldung „unübersichtlich, nicht dark medieval, man weiß nicht, was man tun kann“): Kanzler mit Rat und
+  Sprungziel (`simulation/advisor.ts`), Monatsbericht, Begrüßungsbrief, neues Erscheinungsbild, gemalte Karte, Panel mit Reitern.
 - Phase 2: Charaktere mit Familie, Merkmalen, Erinnerungen; Geburt, Erziehung, Tod; Heirat; Erbfolge mit drei
   Erbgesetzen und Regentschaft; Ambitionen; Stammbaum; Dynastie-Ansicht; Spielstand-Migration 1 → 2.
   Abnahme „Herrscher stirbt → korrekter Nachfolger → Weiterspielen ohne Datenfehler“ automatisiert (Vitest + Browser).
 
 ## Testergebnisse (tatsächlich ausgeführt, Stand Phase 2)
 - `npm run typecheck`: fehlerfrei.
-- `npm test`: 63/63 bestanden (7 Dateien, ca. 17 s).
-- `npm run e2e`: 70/70 Prüfungen bestanden (Dynastie-Ablauf + 375×667, 390×844, 430×932, 1024×768; Chromium-Emulation, kein echtes Gerät).
+- `npm test`: 67/67 bestanden (8 Dateien, ca. 17 s).
+- `npm run e2e`: 82/82 Prüfungen bestanden (inkl. Kanzler und Begrüßungsbrief) (Dynastie-Ablauf + 375×667, 390×844, 430×932, 1024×768; Chromium-Emulation, kein echtes Gerät).
 - `npm run sim -- 120 4`: 20 Läufe ohne Invariantenfehler; zusätzlich 600 Runden (50 Jahre) × 4 Seeds und 300 Runden × 15 Läufe fehlerfrei.
 - Messwerte: Rundenberechnung 12–24 ms (Node, steigt mit der Charakterzahl) bzw. 6–7 ms (Chromium, frühe Partie);
   Kartenbild 0,4–0,8 ms (Median, Chromium, Gelände aus Cache); nach 50 Jahren ca. 200–280 Charaktere (davon ca. 140–200

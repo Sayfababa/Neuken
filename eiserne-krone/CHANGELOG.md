@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.3.0 – 20.12.2026 – Atmosphäre und Führung (Rückmeldung Auftraggeber: „unübersichtlich, nicht dark medieval, leer“)
+- Kanzler Wendelin: Ratgeber oben auf der Karte mit einem konkreten nächsten Schritt (Hunger, leere Kasse, Besatzung,
+  fehlender Erbe, erster Bau, ruhende Arbeitskräfte, herrenloses Land, Ambition, Erziehung) und Sprungknopf zum Ziel;
+  Monatsbericht mit Ressourcenveränderungen; Begrüßungsbrief zu Beginn jeder Partie.
+- Neues Erscheinungsbild: Leder- und Eisentexturen, geschmiedete Rahmen mit Goldecken, genietete Metallknöpfe,
+  Wachssiegel „Monat beenden“, Pergamentbriefe mit dunkler Tinte, Wachssiegel und Federzeichnungen für Ereignisse.
+- Karte als gemalte Landkarte: nahtloses Land mit weichen Übergängen, Licht, Papierkorn, Küsten mit Sand und Gischt,
+  Flachwasser, geschwungene Flüsse, dichte Wälder, mächtige Gebirge, größere Burgen, leuchtende Reichsgrenzen,
+  Nebelwolken, Vignette; Karte füllt immer den Bildschirm. Kartenansichten hinter einem runden Knopf.
+- Auswahl-Panel mit Reitern (Übersicht / Bauen / Truppen) und Bildkarten statt Textlisten; Wirtschaft als Bildkacheln.
+
 ## 0.2.0 – 20.12.2026 – Phase 2 (Dynastische Identität)
 - Balancing: Bauernhof-Grundertrag 40 → 30 (Entscheidung Auftraggeber).
 - Charaktermodell: Eltern, Ehepartner, Kinder, Hof, Gesundheit, 18 Persönlichkeitsmerkmale mit Wirkung, 4 Fähigkeiten

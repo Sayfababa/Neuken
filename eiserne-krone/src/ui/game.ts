@@ -18,7 +18,13 @@ import { confirmDialog, el, esc, fmt, modal, signed, toast } from './dom';
 import { icon } from './icons';
 import { economyPanel, warPanel } from './panels';
 import { dynastyPanel, marriageHtml, profileHtml, type DynSub } from './dynasty';
-import { sheetHtml } from './sheet';
+import { sheetHtml, type SheetTab } from './sheet';
+import { advise } from '../simulation/advisor';
+import { kingdomById } from '../data/kingdoms';
+import { crestSvg } from './heraldry';
+import { CHANCELLOR } from './portrait';
+import { WAX_SEAL, vignetteSvg } from './vignettes';
+import type { BuildingType } from '../core/types';
 
 type Tab = 'realm' | 'dynasty' | 'economy' | 'war';
 
@@ -47,6 +53,12 @@ export class Game {
   private panel!: HTMLElement;
   private nav!: HTMLElement;
   private detach: (() => void) | null = null;
+  private advisorEl!: HTMLElement;
+  private adviceIndex = 0;
+  private advisorMini = false;
+  private news: string[] = [];
+  private sheetTab: SheetTab = 'overview';
+  private highlight: BuildingType | null = null;
   private onResize = () => this.renderer.resize();
 
   constructor(root: HTMLElement, state: GameState, hooks: GameHooks) {
@@ -63,14 +75,20 @@ export class Game {
     this.top = el('div', 'topbar');
     const wrap = el('div', 'mapwrap');
     wrap.append(canvas);
-    const modes = el('div', 'modes', ([['political', 'Politisch'], ['terrain', 'Gelände'], ['resources', 'Ressourcen']] as Array<[MapMode, string]>)
+    const modes = el('div', 'modes frame', ([['political', 'Reiche'], ['terrain', 'Gelände'], ['resources', 'Rohstoffe']] as Array<[MapMode, string]>)
       .map(([m, n]) => `<button data-mode="${m}" class="${m === 'political' ? 'sel' : ''}">${n}</button>`).join(''));
-    const time = el('div', 'timectl', `<button class="more" data-act="more" aria-label="Weitere Zeitoptionen">${icon('more')}</button><button class="primary" data-act="next">Nächster Monat</button>`);
+    modes.hidden = true;
+    const mapbtn = el('div', 'mapbtn', `<button data-act="modes" aria-label="Kartenansicht wählen">${icon('map')}</button>`);
+    const time = el('div', 'timectl', `<button class="more" data-act="more" aria-label="Weitere Zeitoptionen">${icon('more')}</button>
+      <button class="primary seal" data-act="next" aria-label="Monat beenden">${icon('hourglass')}<span>Monat<br>beenden</span></button>`);
+    this.advisorEl = el('div', 'advisor parch');
+    this.advisorEl.addEventListener('click', (e) => this.onAdvisorClick(e));
+    mapbtn.addEventListener('click', () => { modes.hidden = !modes.hidden; });
     this.sheet = el('div', 'sheet');
     this.sheet.hidden = true;
     this.panel = el('div', 'panel');
     this.panel.hidden = true;
-    wrap.append(modes, time, this.sheet, this.panel);
+    wrap.append(this.advisorEl, mapbtn, modes, time, this.sheet, this.panel);
     this.nav = el('div', 'nav', ([['realm', 'Reich'], ['dynasty', 'Dynastie'], ['economy', 'Wirtschaft'], ['war', 'Krieg']] as Array<[Tab, string]>)
       .map(([t, n]) => `<button data-tab="${t}">${icon(t)}<span>${n}</span></button>`).join(''));
     this.root.replaceChildren(this.top, wrap, this.nav);
@@ -79,6 +97,7 @@ export class Game {
       if (!b) return;
       this.renderer.mode = b.dataset.mode as MapMode;
       modes.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b));
+      modes.hidden = true;
       this.renderer.requestDraw();
     });
     time.addEventListener('click', (e) => {
@@ -112,6 +131,23 @@ export class Game {
     this.refresh();
   }
 
+  /** Einmaliger Begrüßungsbrief zu Beginn einer neuen Partie (Einstieg, Kap. 60). */
+  showIntro(): void {
+    const key = `eiserne-krone:intro:${this.state.gameId}`;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { /* ohne Speicher trotzdem zeigen */ }
+    const realm = playerRealm(this.state);
+    const ruler = this.state.characters[realm.rulerId];
+    this.eventOpen = true;
+    modal(`${WAX_SEAL}<div class="cat">Ein Brief an ${ruler.gender === 'female' ? 'Ihre Majestät' : 'Seine Majestät'}</div><h2>Willkommen auf dem Thron von ${esc(realm.name)}</h2>
+      ${vignetteSvg('Politik')}
+      <p class="text">Majestät, Euer Reich ist klein: drei Provinzen, ${realm.resources.food} Scheffel Korn und dreißig Bauern unter Waffen. Die Nachbarn sind hungrig nach Land.</p>
+      <p><b>Die Karte:</b> Tippt auf ein Feld, um es zu betrachten und dort zu bauen. Die Burgen sind die Verwaltungssitze – dort hebt Ihr Truppen aus.</p>
+      <p><b>Mein Rat:</b> Oben auf der Karte stehe ich Euch bei. „Bauplatz zeigen“ führt Euch geradewegs dorthin, wo es sich lohnt.</p>
+      <p><b>Die Zeit:</b> Das rote Siegel beendet den Monat. Erst dann wachsen Felder, Bauten und Heere.</p>
+      <span class="ornament"></span><p class="muted">Ergebenst, Euer Kanzler Wendelin</p>
+      <button class="opt primary" data-act="ok" style="text-align:center">Ans Werk</button>`, (_b, close) => { close(); this.eventOpen = false; this.refresh(); }, false);
+  }
+
   destroy(): void {
     this.detach?.();
     window.removeEventListener('resize', this.onResize);
@@ -133,6 +169,7 @@ export class Game {
     this.renderer.setState(this.state);
     this.renderSheet();
     this.renderPanel();
+    this.renderAdvisor();
     this.nav.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.tab === this.tab));
     this.showPending();
   }
@@ -143,19 +180,26 @@ export class Game {
     const bal = realmBalance(st, realm.id);
     const cell = (k: string, v: number, net: number | null, name: string) =>
       `<button data-act="res" aria-label="${name}: ${v}">${icon(k)}<b>${fmt(v)}</b>${net === null ? '<i>&nbsp;</i>' : `<i class="${net >= 0 ? 'pos' : 'neg'}">${signed(net)}</i>`}</button>`;
-    this.top.innerHTML = `<div class="res">${cell('gold', realm.resources.gold, bal.net.gold, 'Gold')}${cell('food', realm.resources.food, bal.net.food, 'Nahrung')}
+    const k = kingdomById(realm.templateId);
+    this.top.innerHTML = `<div class="head">${crestSvg(k.charge, realm.color)}
+      <span class="date">${dateLabel(st.turn, MONTH_NAMES)}<small>${SEASON_NAMES[seasonOf(st.turn)]} · ${esc(realm.name)} · Stabilität ${Math.round(realm.stability)}</small></span>
+      <button class="icon" data-act="menu" aria-label="Menü">${icon('menu')}</button></div>
+      <div class="res">${cell('gold', realm.resources.gold, bal.net.gold, 'Gold')}${cell('food', realm.resources.food, bal.net.food, 'Nahrung')}
       ${cell('wood', realm.resources.wood, bal.net.wood, 'Holz')}${cell('stone', realm.resources.stone, bal.net.stone, 'Stein')}
-      ${cell('iron', realm.resources.iron, bal.net.iron, 'Eisen')}${cell('prestige', realm.prestige, null, 'Prestige')}</div>
-      <div class="status"><span class="date">${dateLabel(st.turn, MONTH_NAMES)} · ${SEASON_NAMES[seasonOf(st.turn)]}</span>
-      <span>Stabilität ${Math.round(realm.stability)}</span><button data-act="menu">Menü</button></div>`;
+      ${cell('iron', realm.resources.iron, bal.net.iron, 'Eisen')}${cell('prestige', realm.prestige, null, 'Prestige')}</div>`;
   }
 
   private renderSheet(): void {
-    if (this.tab !== 'realm' || this.tile === null) { this.sheet.hidden = true; return; }
+    if (this.tab !== 'realm' || this.tile === null) {
+      this.sheet.hidden = true;
+      if (this.renderer.bottomSlack) { this.renderer.bottomSlack = 0; this.renderer.clampCam(); this.renderer.requestDraw(); }
+      return;
+    }
     const keep = this.sheet.scrollTop;
     this.sheet.hidden = false;
     this.sheet.innerHTML = sheetHtml({
       state: this.state, tile: this.tile, armyId: this.armyId, recruitCount: this.recruitCount, targeting: this.targeting,
+      tab: this.sheetTab, highlight: this.highlight,
       target: this.target ? { tile: this.target.tile, months: this.target.months, steps: this.target.path.length } : null,
       visible: visibleTiles(this.state, this.state.playerRealmId),
     });
@@ -192,6 +236,8 @@ export class Game {
     this.tile = t;
     this.target = null;
     this.targeting = false;
+    this.sheetTab = 'overview';
+    this.highlight = null;
     this.sheet.classList.remove('tall');
     this.sheet.scrollTop = 0;
     const own = t === null ? [] : armiesOnTile(this.state, t).filter((a) => a.ownerId === this.state.playerRealmId);
@@ -221,6 +267,7 @@ export class Game {
     const pid = st.tiles[tile].provinceId;
     switch (b.dataset.act) {
       case 'close': this.tile = null; this.armyId = null; this.target = null; this.targeting = false; this.refresh(); break;
+      case 'stab': this.sheetTab = b.dataset.t as SheetTab; this.sheet.scrollTop = 0; this.refresh(); break;
       case 'build': if (pid) this.run({ type: 'BUILD_STRUCTURE', provinceId: pid, tile, building: b.dataset.type as never }); break;
       case 'upgrade': this.run({ type: 'UPGRADE_STRUCTURE', buildingId: b.dataset.id! }); break;
       case 'cancel': this.run({ type: 'CANCEL_CONSTRUCTION', buildingId: b.dataset.id! }); break;
@@ -310,6 +357,42 @@ export class Game {
     });
   }
 
+  // ---------- Kanzler ----------
+  private renderAdvisor(): void {
+    const portrait = window.innerWidth < 700 || window.innerHeight > window.innerWidth;
+    const hide = this.tab !== 'realm' || (portrait && this.tile !== null) || this.state.victory.defeated;
+    this.advisorEl.hidden = hide;
+    if (hide) return;
+    const list = advise(this.state);
+    if (!list.length) { this.advisorEl.hidden = true; return; }
+    const a = list[this.adviceIndex % list.length];
+    this.advisorEl.classList.toggle('urgent', a.urgent && !this.advisorMini);
+    this.advisorEl.classList.toggle('mini', this.advisorMini);
+    const news = this.news.length ? `<div class="news">${this.news.map(esc).join(' · ')}</div>` : '';
+    this.advisorEl.innerHTML = `<button class="who" data-act="adv-mini" aria-label="${this.advisorMini ? 'Kanzler öffnen' : 'Kanzler einklappen'}">${CHANCELLOR}</button>
+      <div class="txt"><b>Kanzler Wendelin${list.length > 1 ? ` · Rat ${(this.adviceIndex % list.length) + 1} von ${list.length}` : ''}</b>${news}${esc(a.text)}
+      <div class="acts"><button class="${a.urgent ? 'primary' : 'gold'}" data-act="adv-go">${esc(a.action)}</button>${list.length > 1 ? '<button data-act="adv-next">Anderer Rat</button>' : ''}</div></div>`;
+  }
+
+  private onAdvisorClick(e: Event): void {
+    const b = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
+    if (!b) return;
+    if (b.dataset.act === 'adv-mini') { this.advisorMini = !this.advisorMini; this.renderAdvisor(); return; }
+    if (b.dataset.act === 'adv-next') { this.adviceIndex++; this.news = []; this.renderAdvisor(); return; }
+    const list = advise(this.state);
+    const a = list[this.adviceIndex % list.length];
+    if (!a) return;
+    this.news = [];
+    const t = a.target;
+    if (t.kind === 'endTurn') { this.endTurn('month'); return; }
+    if (t.kind === 'tab') { this.setTab(t.tab); return; }
+    this.renderer.focusTile(t.tile, Math.max(this.renderer.cam.zoom, 1.1));
+    this.onTap(t.tile);
+    if (t.kind === 'build') { this.sheetTab = 'build'; this.highlight = t.building; }
+    if (t.kind === 'tile' && t.armyId) this.armyId = t.armyId;
+    this.refresh();
+  }
+
   private timeMenu(wrap: HTMLElement): void {
     const existing = wrap.querySelector('.popmenu');
     if (existing) { existing.remove(); return; }
@@ -328,6 +411,9 @@ export class Game {
     if (this.busy) return; // Mehrfachtippen verhindern
     if (playerPending(this.state).length) { this.showPending(); return; }
     this.busy = true;
+    const noticeStart = this.state.notices.length;
+    const before = { ...playerRealm(this.state).resources };
+    const monthName = MONTH_NAMES[this.state.turn % 12];
     const overlay = el('div', 'busy', 'Die Zeit vergeht …');
     document.body.append(overlay);
     setTimeout(() => {
@@ -336,8 +422,15 @@ export class Game {
         if (!res.ok) toast(res.error ?? 'Nicht möglich.', true);
         else {
           void this.autosave();
-          const note = res.stops.length ? res.stops.slice(0, 3).join(' ') : `${res.months > 1 ? `${res.months} Monate vergangen. ` : ''}${dateLabel(this.state.turn, MONTH_NAMES)} beginnt.`;
-          toast(note, false, res.stops.length ? 4200 : 2000);
+          const pid = this.state.playerRealmId;
+          const fresh = this.state.notices.slice(noticeStart).filter((n) => n.realmId === pid).map((n) => n.text);
+          const after = playerRealm(this.state).resources;
+          const names: Record<string, string> = { gold: 'Gold', food: 'Nahrung', wood: 'Holz', stone: 'Stein', iron: 'Eisen' };
+          const diff = (Object.keys(names) as Array<keyof typeof after>).filter((k) => after[k] !== before[k]).map((k) => `${names[k]} ${signed(after[k] - before[k])}`).join(', ');
+          const summary = res.months > 1 ? `${res.months} Monate sind vergangen.` : `Der ${monthName} ist vorüber.`;
+          this.news = [`${summary}${diff ? ` ${diff}.` : ''}`, ...new Set([...res.stops, ...fresh])].slice(0, 4);
+          this.adviceIndex = 0;
+          this.advisorMini = false;
         }
         if (this.armyId && !this.state.armies[this.armyId]) this.armyId = null;
         this.target = null;
@@ -369,7 +462,8 @@ export class Game {
     if (!ev) return;
     const d = describeEvent(st, ev);
     this.eventOpen = true;
-    modal(`<div class="cat">${esc(d.category)}</div><h2>${esc(d.title)}</h2><p class="text">${esc(d.text)}</p>
+    modal(`${WAX_SEAL}<div class="cat">${esc(d.category)} · ${dateLabel(st.turn, MONTH_NAMES)}</div><h2>${esc(d.title)}</h2>${vignetteSvg(d.category)}<p class="text">${esc(d.text)}</p>
+      <span class="ornament"></span><p class="muted">Wie entscheidet Ihr?</p>
       ${d.options.map((o, i) => `<button class="opt ${i === 0 ? 'gold' : ''}" data-act="opt" data-i="${i}" ${o.blocker ? 'disabled' : ''}>${esc(o.label)}<small>${esc(o.effects)}</small>${o.blocker ? `<small class="blocker">${esc(o.blocker)}</small>` : ''}</button>`).join('')}`,
     (b, close) => {
       close();

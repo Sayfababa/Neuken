@@ -62,27 +62,30 @@ export function drawTerrainGlyph(ctx: Ctx, t: TerrainId, x: number, y: number, s
     case 'forest':
     case 'darkforest': {
       const dark = t === 'darkforest';
-      const pts = dark ? [[-0.32, -0.05], [0.3, -0.1], [0, 0.32], [-0.05, -0.35]] : [[-0.3, 0], [0.28, -0.08], [0.02, 0.3]];
-      for (const [i, [dx, dy]] of pts.entries()) tree(ctx, x + (dx + j(i) * 0.12) * s, y + (dy + j(i + 9) * 0.1) * s, s * (dark ? 0.62 : 0.56), dark);
+      const n = dark ? 9 : 7;
+      const pts: Array<[number, number]> = [];
+      for (let i = 0; i < n; i++) pts.push([j(i) * 1.2, j(i + 40) * 1.05]);
+      pts.sort((a, b) => a[1] - b[1]);
+      for (const [i, [dx, dy]] of pts.entries()) tree(ctx, x + dx * s * 0.8, y + dy * s * 0.75, s * (dark ? 0.5 : 0.44) * (0.85 + jitter(seed, i + 60) * 0.3), dark);
       break;
     }
     case 'hills':
-      for (const [dx, dy, r] of [[-0.25, 0.12, 0.3], [0.22, 0.02, 0.26]]) {
-        ctx.beginPath();
-        ctx.ellipse(x + dx * s, y + dy * s, r * s, r * s * 0.6, 0, Math.PI, 0);
-        ctx.fillStyle = '#7a6d48';
-        ctx.fill();
-        ctx.strokeStyle = '#4c4430';
-        ctx.lineWidth = s * 0.04;
-        ctx.stroke();
+      for (const [dx, dy, r] of [[-0.22, 0.18, 0.34], [0.26, 0.3, 0.28]]) {
+        const cx = x + dx * s; const cy = y + dy * s;
+        ctx.beginPath(); ctx.ellipse(cx, cy, r * s, r * s * 0.55, 0, Math.PI, 0); ctx.closePath();
+        const g = ctx.createLinearGradient(cx - r * s, cy - r * s * 0.5, cx + r * s, cy);
+        g.addColorStop(0, 'rgba(150,134,92,0.75)'); g.addColorStop(1, 'rgba(70,60,40,0.75)');
+        ctx.fillStyle = g; ctx.fill();
+        ctx.strokeStyle = 'rgba(40,32,20,0.45)'; ctx.lineWidth = s * 0.025; ctx.stroke();
       }
       break;
     case 'mountains':
-      peak(ctx, x - s * 0.2, y + s * 0.3, s * 0.34, s * 0.62, false);
-      peak(ctx, x + s * 0.2, y + s * 0.34, s * 0.3, s * 0.5, false);
+      peak(ctx, x - s * 0.28, y + s * 0.35, s * 0.46, s * 0.85, jitter(seed, 3) < 0.3);
+      peak(ctx, x + s * 0.3, y + s * 0.45, s * 0.42, s * 0.7, false);
       break;
     case 'highmountains':
-      peak(ctx, x, y + s * 0.38, s * 0.5, s * 0.9, true);
+      peak(ctx, x - s * 0.1, y + s * 0.45, s * 0.7, s * 1.3, true);
+      peak(ctx, x + s * 0.42, y + s * 0.5, s * 0.42, s * 0.8, true);
       break;
     case 'swamp':
       ctx.fillStyle = '#2c3b35';
@@ -120,7 +123,7 @@ export function drawTerrainGlyph(ctx: Ctx, t: TerrainId, x: number, y: number, s
 }
 
 export function drawSettlement(ctx: Ctx, x: number, y: number, s: number, pop: number, capital: boolean, color: string | null): void {
-  const k = Math.min(1.35, 0.7 + pop / 900) * s;
+  const k = Math.min(1.6, 0.95 + pop / 900) * s;
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath(); ctx.ellipse(x, y + k * 0.32, k * 0.5, k * 0.12, 0, 0, Math.PI * 2); ctx.fill();
   const wall = '#8f846d';

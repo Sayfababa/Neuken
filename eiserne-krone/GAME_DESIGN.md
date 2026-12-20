@@ -172,6 +172,12 @@ Dynastie (Haus mit Herrscher, Ambition, Erbfolge, Familie mit Erziehung und Heir
 Navigation: Reich · Dynastie · Wirtschaft · Krieg. „Rat“ (Spec) erscheint mit Phase 3. Querformat/iPad: Sheet rechts. **Offen:** Tutorial (Phase 6),
 reduzierte Animationen (es gibt noch keine Animationen), Audio (Phase 7).
 
+## Führung und Einstieg (Kap. 58/60) **[teilweise]**
+Kanzler Wendelin gibt jederzeit einen priorisierten, konkreten Rat (dringend: Hunger, leere Kasse, Besatzung; dann
+fehlender Erbe, erster Bau, ruhende Arbeitskräfte, Landnahme oder Aushebung, Ambition, Erziehung; sonst „Monat
+beenden“) mit Sprung zum Ziel (Bauplatz mit hervorgehobener Bildkarte, Armee, Ansicht). Nach jedem Monat berichtet er
+die Veränderungen. Begrüßungsbrief erklärt Karte, Rat und Zeit. **Offen:** geführtes Tutorial mit Schritten (Phase 6).
+
 ## Speichern (Kap. 66) **[umgesetzt bis auf Mehrfach-Spielstände je Spiel]**
 IndexedDB (atomare Transaktion), Autosave nach jedem Monat und beim Verlassen der Seite, vorheriger Autosave bleibt erhalten,
 3 manuelle Plätze, Laden, Löschen, Export (Datei/Zwischenablage), Import (Datei/Text) mit Prüfung (Größe ≤ 5 MB, Struktur,

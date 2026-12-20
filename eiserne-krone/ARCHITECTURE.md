@@ -18,13 +18,13 @@ UI (src/ui)  ──issue(cmd)──▶  Command-System (src/core/commands.ts)  �
 | `world/` | `noise.ts`, `terrain-gen.ts` (Schritte 1–10), `provinces.ts` (11–13), `generate.ts` (Starts + Validierung) |
 | `economy/` | `production.ts` (Erträge, Bilanz, Buchung, Ertragsschätzung), `labor.ts` (Arbeitskräfteverteilung), `trade.ts` |
 | `military/` | `pathfinding.ts` (A*), `army.ts` (Verluste, Demobilisierung, Bewegungsbudget), `combat.ts`, `war.ts` (Kriegspunkte, Frieden, Untergang) |
-| `simulation/` | `newgame.ts` (Schritte 14–20), `turn.ts` (Phasen), `military-phase.ts`, `visibility.ts`, `headless.ts` |
+| `simulation/` | `advisor.ts` (Kanzler: Ratschläge aus der Spiellage, ohne DOM), `newgame.ts` (Schritte 14–20), `turn.ts` (Phasen), `military-phase.ts`, `visibility.ts`, `headless.ts` |
 | `characters/` | `family.ts` (Alter, Verwandtschaft, regierender Charakter, Merkmalswirkung, Meinung), `create.ts` (Startfamilien, Hofadel, Erziehung, Erinnerungen), `lifecycle.ts` (Geburt, Tod, Mündigkeit, Jahreswechsel, Ambitionen, Aufräumen), `succession.ts` (Erbfolge, Regentschaft, Nachruf, Beiname), `marriage.ts` |
 | `events/` | `engine.ts` (Auslösung, Beschreibung, Entscheidung, Friedensangebote an den Spieler) |
 | `ai/` | `ai.ts` (Wahrnehmung → Bedrohung → Ziele → Nutzen → Commands) |
 | `storage/` | `saves.ts` (IndexedDB/localStorage/Arbeitsspeicher, Slots, Rotation), `validate.ts` (Import-Prüfung, Migration) |
 | `rendering/` | `map.ts` (Canvas-Renderer, LOD, Cache), `glyphs.ts` (gezeichnete Symbole), `input.ts` (Gesten) |
-| `ui/` | `app.ts` (Bildschirme), `game.ts` (Spielansicht), `sheet.ts`, `panels.ts`, `newgame.ts`, `dynasty.ts`, `portrait.ts`, `heraldry.ts`, `icons.ts`, `scene.ts`, `dom.ts`, `prefs.ts` |
+| `ui/` | `app.ts` (Bildschirme), `game.ts` (Spielansicht), `sheet.ts`, `panels.ts`, `newgame.ts`, `dynasty.ts`, `portrait.ts`, `vignettes.ts`, `heraldry.ts`, `icons.ts`, `scene.ts`, `dom.ts`, `prefs.ts` |
 
 ## Command-Ablauf
 `issue(state, actor, payload)` → `makeCommand` (ID) → `dispatch`: Doppelausführung (ID je Sitzung, nicht im State) → Runde

@@ -31,6 +31,9 @@ export class App {
   current(): GameState | null { return this.game?.state ?? null; }
 
   /** Gemessene Zeichenzeit des letzten Kartenbildes in ms (für Performance-Messungen). */
+  /** Bildschirmposition eines Feldes relativ zur Karte (nur für automatisierte Tests). */
+  tileScreen(i: number): { x: number; y: number } | null { return this.game ? this.game.renderer.worldToScreen(i) : null; }
+
   frameMs(): number | null { return this.game ? this.game.renderer.lastFrameMs : null; }
 
   private leaveGame(): void {
@@ -41,6 +44,7 @@ export class App {
   startGame(state: GameState): void {
     this.leaveGame();
     this.game = new Game(this.root, state, { openMenu: (g) => this.gameMenu(g) });
+    if (state.turn === 0) this.game.showIntro();
     void this.game.autosave();
   }
 

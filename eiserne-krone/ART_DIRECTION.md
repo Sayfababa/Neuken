@@ -22,6 +22,13 @@ License), damit das Spiel offline funktioniert. Fließtext 16 px (Einstellung �
 - **Fehlen** (Phase 7): gemalte Terrain-Kacheln, Herrscherporträts, Burg-/Stadtillustrationen, Ereignisillustrationen,
   hochwertige UI-Rahmen/Texturen, Audio.
 
+## Umsetzung 0.3.0
+- Texturen als SVG-Rauschfilter in CSS (Leder, Korn, Pergamentflecken), Rahmen per `border-image` (Eisenband, Goldlinie,
+  Rautennieten), Knöpfe als genietete Metallplatten, Hauptaktion als Wachssiegel.
+- Text in Briefen, Ereignissen, Kanzler und Hinweisen: dunkle Tinte auf Pergament (bessere Lesbarkeit, mittelalterlich).
+- Karte: gemalte Geländeebene mit weichen Übergängen und Papierkorn, Küsten, Nebelwolken, Vignette.
+- Federzeichnungen je Ereigniskategorie (`ui/vignettes.ts`), Porträt des Kanzlers, Bildsymbole für Gebäude und Truppen.
+
 ## Regeln für künftige Assets
 Nur eigene oder korrekt lizenzierte Werke, Lizenz hier dokumentieren. Bilder als PNG/WebP/JPEG, Audio als MP3/WAV.
 Sprite-Atlanten für Karte, Porträts in einheitlichem Format. Animationen optional und ohne Einfluss auf die Spiellogik.

@@ -36,3 +36,17 @@ export function portraitSvg(c: Character, color: string, crowned: boolean, age: 
     </g>
   </svg>`;
 }
+
+/** Kanzler Wendelin: alter Ratgeber mit Barett und Amtskette (eigene Zeichnung). */
+export const CHANCELLOR = `<svg viewBox="0 0 100 110" aria-hidden="true">
+  <rect width="100" height="110" fill="#2a2319"/>
+  <path d="M10 110c3-26 18-36 40-36s37 10 40 36z" fill="#3a2a40"/>
+  <path d="M30 84c8 10 32 10 40 0" fill="none" stroke="#c9a44e" stroke-width="3"/><circle cx="50" cy="94" r="5" fill="#c9a44e" stroke="#6b5420"/>
+  <ellipse cx="50" cy="52" rx="17" ry="21" fill="#d4ad87"/>
+  <path d="M33 56c2 18 9 26 17 26s15-8 17-26c-4 6-10 9-17 9s-13-3-17-9z" fill="#c8c2b6"/>
+  <path d="M40 60c4 2 16 2 20 0" stroke="#8a7a6a" stroke-width="1.5" fill="none"/>
+  <circle cx="43" cy="50" r="1.8" fill="#2a2018"/><circle cx="57" cy="50" r="1.8" fill="#2a2018"/>
+  <path d="M38 45l9 1M53 46l9-1" stroke="#9a9286" stroke-width="2"/>
+  <path d="M28 38c0-14 10-20 22-20s22 6 22 20c-6-4-14-6-22-6s-16 2-22 6z" fill="#5a1d18" stroke="#2a0d0a"/>
+  <path d="M26 39c8-5 40-5 48 0" stroke="#c9a44e" stroke-width="2" fill="none"/>
+</svg>`;
