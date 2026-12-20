@@ -1,0 +1,208 @@
+// Zentrales, vollständig serialisierbares Datenmodell (siehe DATA_MODELS.md).
+// Referenzen zwischen Entitäten erfolgen ausschließlich über IDs.
+import type { RngState } from './rng';
+
+export type ResourceId = 'gold' | 'food' | 'wood' | 'stone' | 'iron';
+export type Resources = Record<ResourceId, number>;
+export const RESOURCE_IDS: readonly ResourceId[] = ['gold', 'food', 'wood', 'stone', 'iron'];
+
+export type TerrainId =
+  | 'grassland' | 'farmland' | 'forest' | 'darkforest' | 'hills' | 'mountains'
+  | 'highmountains' | 'swamp' | 'snow' | 'wasteland' | 'lake' | 'sea';
+
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export type WorldShape = 'continent' | 'inland_sea' | 'mountainous' | 'forested' | 'coastal';
+export type BuildingType =
+  | 'farm' | 'lumber_camp' | 'quarry' | 'iron_mine' | 'fishery' | 'market' | 'barracks' | 'town_hall';
+export type UnitType = 'militia' | 'spearmen' | 'archers' | 'light_cavalry';
+export type LaborMode = 'balanced' | 'food' | 'manual';
+export type SkillId = 'diplomacy' | 'administration' | 'military';
+export type AiPersonality = 'conqueror' | 'merchant' | 'defender' | 'diplomat';
+export type GameMode = 'conquest' | 'sandbox';
+
+export interface Tile {
+  index: number;
+  q: number;
+  r: number;
+  terrain: TerrainId;
+  height: number;      // 0..1
+  temperature: number; // 0..1
+  moisture: number;    // 0..1
+  fertility: number;   // 0..1
+  river: boolean;
+  coast: boolean;      // Landfeld neben Meer oder See
+  iron: boolean;       // Eisenvorkommen
+  provinceId: string | null;
+  landmass: number;    // Zusammenhangskomponente (-1 = Wasser)
+}
+
+export interface Province {
+  id: string;
+  name: string;
+  regionId: string;
+  tiles: number[];
+  seatTile: number;
+  ownerId: string | null;      // rechtmäßiger Eigentümer
+  controllerId: string | null; // tatsächliche militärische Kontrolle
+  population: number;
+  popRemainder: number;        // Promille-Rest für ganzzahliges Wachstum
+  drafted: number;             // lebende Soldaten aus dieser Provinz (Teil der Bevölkerung)
+  integration: number;         // 0..100
+  neutralGarrison: number;     // Aufgebot herrenloser Provinzen
+  fortLevel: number;
+  siege: { realmId: string; progress: number } | null;
+}
+
+export interface Region { id: string; name: string; provinceIds: string[] }
+
+export interface Building {
+  id: string;
+  type: BuildingType;
+  realmId: string;
+  provinceId: string;
+  tile: number;
+  level: number;
+  workers: number;
+  /** Verbleibende Bau-/Ausbaumonate; 0 = in Betrieb. */
+  buildMonthsLeft: number;
+  upgrading: boolean;
+  /** Bei Auftrag bezahlte Kosten (für Erstattung bei Abbruch). */
+  paid: Resources;
+}
+
+export interface Character {
+  id: string;
+  firstName: string;
+  dynastyId: string;
+  gender: 'male' | 'female';
+  birthYear: number;
+  skills: Record<SkillId, number>;
+  alive: boolean;
+}
+
+export interface Dynasty { id: string; name: string }
+
+export interface Realm {
+  id: string;
+  name: string;
+  templateId: string;
+  color: string;
+  isPlayer: boolean;
+  alive: boolean;
+  rulerId: string;
+  capitalProvinceId: string;
+  resources: Resources;
+  prestige: number;
+  legitimacy: number;
+  stability: number;
+  laborMode: LaborMode;
+  personality: AiPersonality;
+  /** Fehlbedarf Nahrung im letzten Monat (Einheiten). */
+  foodShortage: number;
+  shortageMonths: number;
+  explored: number[]; // nur für den Spieler gepflegt
+}
+
+export interface Army {
+  id: string;
+  ownerId: string;
+  tile: number;
+  units: Record<UnitType, number>;
+  /** Herkunft der Soldaten je Provinz (Summe = Truppenstärke). */
+  levies: Record<string, number>;
+  morale: number; // 0..1
+  path: number[]; // verbleibende Felder (ohne aktuelles)
+  movePoints: number;
+  lastTile: number;
+}
+
+export interface RecruitOrder {
+  id: string;
+  realmId: string;
+  provinceId: string;
+  unit: UnitType;
+  count: number;
+  monthsLeft: number;
+}
+
+export interface War {
+  id: string;
+  attackerId: string;
+  defenderId: string;
+  goal: 'border_conquest';
+  startTurn: number;
+  /** Kriegsmüdigkeit je Seite 0..100 */
+  weariness: Record<string, number>;
+  losses: Record<string, number>;
+  battlesWon: Record<string, number>;
+}
+
+export interface Relation { opinion: number; truceUntil: number }
+
+export interface PendingEvent {
+  uid: string;
+  eventId: string;
+  realmId: string;
+  turn: number;
+  params: Record<string, string | number>;
+}
+
+export interface ChronicleEntry { turn: number; text: string; realmIds: string[] }
+
+export interface BattleReport {
+  id: string;
+  turn: number;
+  tile: number;
+  attackerId: string;
+  defenderId: string | null; // null = herrenloses Aufgebot
+  winnerId: string | null;
+  attackerStart: number;
+  defenderStart: number;
+  attackerLosses: number;
+  defenderLosses: number;
+  phases: number;
+  factors: string[];
+}
+
+export interface Notice { turn: number; realmId: string; text: string; kind: 'info' | 'warning' | 'battle' | 'war' }
+
+export interface GameSettings {
+  worldSize: 'small';
+  worldShape: WorldShape;
+  aiCount: number;
+  mode: GameMode;
+}
+
+export interface GameState {
+  schemaVersion: number;
+  rulesVersion: number;
+  gameId: string;
+  seed: string;
+  rng: RngState;
+  settings: GameSettings;
+  turn: number; // 0 = Januar 1080
+  playerRealmId: string;
+  world: { width: number; height: number; mainLandmass: number };
+  tiles: Tile[];
+  regions: Record<string, Region>;
+  provinces: Record<string, Province>;
+  realms: Record<string, Realm>;
+  characters: Record<string, Character>;
+  dynasties: Record<string, Dynasty>;
+  buildings: Record<string, Building>;
+  armies: Record<string, Army>;
+  recruitments: Record<string, RecruitOrder>;
+  wars: Record<string, War>;
+  relations: Record<string, Relation>; // Schlüssel "a|b" (sortiert)
+  market: Record<Exclude<ResourceId, 'gold'>, number>; // Nachfragefaktor
+  pendingEvents: PendingEvent[];
+  eventCooldowns: Record<string, number>; // "realm|event" -> frühester Turn
+  /** KI-Gedächtnis: Abklingzeiten und Fehlschläge, Schlüssel "realm|thema" -> Turn */
+  aiMemory: Record<string, number>;
+  chronicle: ChronicleEntry[];
+  battles: BattleReport[];
+  notices: Notice[];
+  nextId: number;
+  victory: { controlMonths: number; winnerId: string | null; defeated: boolean; continued: boolean };
+  statistics: { battles: number; annexations: number; peaceTreaties: number; wars: number };
+}

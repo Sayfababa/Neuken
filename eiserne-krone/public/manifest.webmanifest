@@ -1,0 +1,10 @@
+{
+  "name": "Eiserne Krone",
+  "short_name": "Eiserne Krone",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#10100e",
+  "theme_color": "#10100e",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
