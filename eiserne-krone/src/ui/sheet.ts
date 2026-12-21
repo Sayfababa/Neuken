@@ -118,7 +118,7 @@ function buildingsList(ctx: SheetCtx, provinceId: string, own: boolean): string 
           ${b.level < def.maxLevel && b.buildMonthsLeft === 0 ? `<button data-act="upgrade" data-id="${b.id}" ${canAfford(st.realms[b.realmId].resources, uc) ? '' : 'disabled'} style="margin-top:4px">Ausbauen <small>(${costText(uc)})</small></button>` : ''}`;
       }
     }
-    return `<div class="bld"><span class="row" style="flex-wrap:nowrap">${bigIcon(b.type)}<span><b>${b.type === 'walls' ? `${WALL_NAMES[b.level]} (Stadtmauer ${b.level}/3)` : `${def.name}${b.level > 1 ? ` (Stufe ${b.level})` : ''}`}</b>${b.tile === ctx.tile ? ' <small>· dieses Feld</small>' : ''}<br><small>${status}</small></span></span><span>${actions}</span></div>`;
+    return `<div class="bld bstack"><span class="row" style="flex-wrap:nowrap">${bigIcon(b.type)}<span><b>${b.type === 'walls' ? `${WALL_NAMES[b.level]} (Stadtmauer ${b.level}/3)` : `${def.name}${b.level > 1 ? ` (Stufe ${b.level})` : ''}`}</b>${b.tile === ctx.tile ? ' <small>· dieses Feld</small>' : ''}<br><small>${status}</small></span></span><span>${actions}</span></div>`;
   }).join('')}</div>`;
 }
 

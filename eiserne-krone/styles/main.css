@@ -301,3 +301,12 @@ h3::after { background: url(/assets/ui/divider.webp) right center / 100% 100% no
 .seat .seatico { width: 40px; height: 40px; flex: none; color: var(--gold-hi); }
 .seat .effect { font-family: var(--title); color: var(--gold-hi); font-size: .9rem; }
 .seat .row button, .dipl .row button { flex: 1 1 auto; }
+
+/* Einheitliche Bildgrößen in Listen (Gebäude, Heere); Bildkarten behalten ihr größeres Format */
+:is(svg, img).bigicon { flex: 0 0 auto !important; width: 64px; height: 56px; }
+.bcard :is(svg, img).bigicon { width: 84px; height: 72px; }
+.bld.bstack { grid-template-columns: 1fr; }
+.bld.bstack > span:last-child:not(:empty) { display: block; padding-left: 74px; }
+.bld.bstack > span:last-child .row { justify-content: flex-start; }
+.bld.bstack > span:last-child .row > * { flex: 0 0 auto; }
+.bld.bstack > span:last-child button[data-act=upgrade], .bld.bstack > span:last-child button[data-act=cancel] { width: 100%; }
