@@ -1,7 +1,7 @@
 # Repository Neuken – Übergabe für neue Sitzungen
 
 **Aktives Projekt: EISERNE KRONE** (Dark-Medieval-Grand-Strategy, iPhone/iPad, HTML5) im Ordner `eiserne-krone/`.
-Verbindliche Regeln: `eiserne-krone/CLAUDE.md` – zu Beginn jeder Sitzung lesen, danach `eiserne-krone/PROJECT_STATUS.md`
+Andere Assistenten: `AGENTS.md`. Verbindliche Regeln: `eiserne-krone/CLAUDE.md` – zu Beginn jeder Sitzung lesen, danach `eiserne-krone/PROJECT_STATUS.md`
 und `eiserne-krone/GAME_DESIGN.md`. Alle Befehle (`npm …`) im Ordner `eiserne-krone/` ausführen.
 Branch: `claude/stoic-wright-n7d7v3`. Test-Link: https://claude.ai/artifact/PT4VUatWNiVNvzRdz6APAU
 

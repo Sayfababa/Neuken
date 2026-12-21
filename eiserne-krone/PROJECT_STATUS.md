@@ -1,7 +1,8 @@
 # PROJECT_STATUS
 
-**Aktuelle Phase:** 0.6.0 (düstere Optik, Stadtmauern) nach Rückmeldung des Auftraggebers; als Nächstes Phase 3b.
-**Stand:** 21.12.2026
+**Aktuelle Phase:** 0.6.2 (düstere Bilder, Stadtmauern, schlichte schwarze Oberfläche, dünne Grenzen, natürliche Flüsse);
+als Nächstes Rückmeldung des Auftraggebers, dann Phase 3b. Einstieg für jeden Assistenten: `AGENTS.md`.
+**Stand:** 21.12.2026 (0.6.2)
 
 ## Erledigt
 - Phase 0: Projekt (Vite + TypeScript, Vitest), Dokumentation, Datenmodell, Command-System, RNG-Ströme, Invarianten.
@@ -18,6 +19,8 @@
   Ansprüchen, Tribut, Handelsrechte), KI-Diplomatie inkl. Angeboten an den Spieler, Navigationspunkt „Rat“,
   Spielstand-Migration 2 → 3.
 - 0.6.0: Optik düsterer (Bild-Pipeline + Palette), Stadtmauern in 3 Stufen mit Belagerungswirkung und Bresche, KI-Mauerbau.
+- 0.6.1: Papier-Optik entfernt – schlichte schwarze Fenster, flache Knöpfe (Wunsch Auftraggeber). Einheitliche Bildgrößen.
+- 0.6.2: dünne Reichsgrenzen ohne Leuchtrand, Flüsse als geschwungene Läufe nach Gefälle; Übergabe-Doku `AGENTS.md`.
 
 ## Testergebnisse (tatsächlich ausgeführt, Stand Phase 3a)
 - `npm run typecheck`: fehlerfrei.
@@ -50,6 +53,9 @@
 - Phase 3 wurde geteilt: 3a (Rat, Diplomatie, Kriegsziele) jetzt, 3b (Titel, Vasallen, Gesetze, Fraktionen) danach.
 - Verstorbene Hofadlige ohne Familie werden jährlich entfernt (begrenztes Speicherwachstum).
 - Bauernhof-Ertrag 30 (Auftraggeber); seitdem treten in Langzeitläufen vereinzelt Hungerphasen bei KI-Reichen auf.
+
+## Offene Fragen an den Auftraggeber
+- Durchgehende Grenzwälle gewünscht? Optik dunkel genug? Kurze Meldungen (Toasts) nach oben verschieben?
 
 ## Offene Punkte / bekannte Einschränkungen
 - Durchgehende Grenzwälle (Idee des Auftraggebers, rote Linie im Screenshot) noch nicht umgesetzt; Mauern schützen bisher

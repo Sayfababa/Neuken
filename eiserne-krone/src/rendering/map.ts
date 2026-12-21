@@ -1,6 +1,6 @@
 // Weltkarte (Canvas 2D): Gelände-Cache, Level of Detail, politische Ebenen, Armeen, Auswahl.
 // Die Karte liest den GameState nur; sie verändert ihn nie.
-import { EDGE_TO_DIRECTION, AXIAL_DIRECTIONS, hexCorners, indexOf, pixelToHex } from '../core/hex';
+import { EDGE_TO_DIRECTION, AXIAL_DIRECTIONS, hexCorners, indexOf, neighborIndices, pixelToHex } from '../core/hex';
 import { fortLevelOf } from '../economy/production';
 import { armySize, compareIds } from '../core/queries';
 import type { GameState } from '../core/types';
@@ -73,27 +73,8 @@ export class MapRenderer {
       if (isWater(t.terrain)) continue;
       draw(t.index, t.terrain);
     }
-    // Flüsse über den Kacheln
-    ctx.lineCap = 'round';
-    for (const [lw, col] of [[S * 0.2, 'rgba(18,28,34,0.7)'], [S * 0.12, 'rgba(70,105,125,0.95)']] as const) {
-      ctx.strokeStyle = col; ctx.lineWidth = lw;
-      for (const t of st.tiles) {
-        if (!t.river) continue;
-        const a = this.center(t.index);
-        for (const d of AXIAL_DIRECTIONS) {
-          const n = indexOf(st.world, t.q + d.q, t.r + d.r);
-          if (n < 0) continue;
-          const nt = st.tiles[n];
-          if ((nt.river && n > t.index) || (isWater(nt.terrain) && nt.height < t.height)) {
-            const b = this.center(n);
-            const end = isWater(nt.terrain) ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : b;
-            const mx = (a.x + end.x) / 2 + (jitter(t.index, n) - 0.5) * S * 0.5;
-            const my = (a.y + end.y) / 2 + (jitter(n, t.index) - 0.5) * S * 0.5;
-            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, end.x, end.y); ctx.stroke();
-          }
-        }
-      }
-    }
+    // Flüsse: dem Gefälle folgend (wie bei der Erzeugung), geschwungen, zur Mündung hin breiter
+    this.drawRivers(ctx);
     // dezente dunkle Küstenkante
     for (const t of st.tiles) {
       if (isWater(t.terrain)) continue;
@@ -103,6 +84,54 @@ export class MapRenderer {
         if (!water(this.edgeNeighbor(t.index, e))) continue;
         ctx.strokeStyle = 'rgba(20,14,8,0.45)'; ctx.lineWidth = S * 0.05;
         ctx.beginPath(); ctx.moveTo(pts[e][0], pts[e][1]); ctx.lineTo(pts[(e + 1) % 6][0], pts[(e + 1) % 6][1]); ctx.stroke();
+      }
+    }
+  }
+
+  /** Flusslauf je Feld: Abfluss zum tiefsten tieferen Nachbarn (gleiche Regel wie in world/terrain-gen.ts). */
+  private drawRivers(ctx: CanvasRenderingContext2D): void {
+    const st = this.state!;
+    const down = new Map<number, number>();
+    for (const t of st.tiles) {
+      if (!t.river) continue;
+      let best = -1;
+      for (const j of neighborIndices(st.world, t.index)) if (best < 0 || st.tiles[j].height < st.tiles[best].height) best = j;
+      if (best >= 0 && st.tiles[best].height < t.height) down.set(t.index, best);
+    }
+    // Wasserführung: Anzahl der Flussfelder oberhalb (bestimmt die Breite)
+    const flow = new Map<number, number>();
+    const order = [...down.keys()].sort((a, b) => st.tiles[b].height - st.tiles[a].height || a - b);
+    for (const i of order) {
+      const f = (flow.get(i) ?? 0) + 1;
+      flow.set(i, f);
+      const d = down.get(i)!;
+      if (st.tiles[d].river) flow.set(d, (flow.get(d) ?? 0) + f);
+    }
+    const ups = new Map<number, number[]>();
+    for (const [i, d] of down) { if (!ups.has(d)) ups.set(d, []); ups.get(d)!.push(i); }
+    const pt = (i: number) => {
+      const c = this.center(i);
+      if (isWater(st.tiles[i].terrain)) return c;
+      return { x: c.x + (jitter(i, 71) - 0.5) * S * 0.5, y: c.y + (jitter(i, 72) - 0.5) * S * 0.4 };
+    };
+    const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    const segs: Array<{ a: { x: number; y: number }; c: { x: number; y: number }; b: { x: number; y: number }; w: number }> = [];
+    for (const i of order) {
+      const p = pt(i);
+      const d = down.get(i)!;
+      const end = isWater(st.tiles[d].terrain) ? mid(p, this.center(d)) : mid(p, pt(d));
+      const w = S * Math.min(0.2, 0.05 + 0.022 * (flow.get(i) ?? 1));
+      const from = ups.get(i)?.length ? null : p;
+      if (from) segs.push({ a: from, c: from, b: end, w: w * 0.7 });
+      else for (const u of ups.get(i)!) segs.push({ a: mid(pt(u), p), c: p, b: end, w });
+    }
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const [k, col] of [[1.9, 'rgba(14,18,18,0.55)'], [1, '#34474f'], [0.35, 'rgba(120,145,150,0.35)']] as const) {
+      ctx.strokeStyle = col;
+      for (const g of segs) {
+        ctx.lineWidth = g.w * k;
+        ctx.beginPath(); ctx.moveTo(g.a.x, g.a.y); ctx.quadraticCurveTo(g.c.x, g.c.y, g.b.x, g.b.y); ctx.stroke();
       }
     }
   }
@@ -425,7 +454,7 @@ export class MapRenderer {
         const [a, b] = [pts[e], pts[(e + 1) % 6]];
         if ((!np || np.ownerId !== p.ownerId) && p.ownerId) {
           // leicht nach innen versetzt, damit beide Reichsfarben nebeneinander sichtbar sind
-          const k = 0.1;
+          const k = 0.06;
           realmSegs.push([a[0] + (c.x - a[0]) * k, a[1] + (c.y - a[1]) * k, b[0] + (c.x - b[0]) * k, b[1] + (c.y - b[1]) * k, st.realms[p.ownerId].color]);
         } else if (np && n > t.index) { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
       }
@@ -433,9 +462,10 @@ export class MapRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.lineCap = 'round';
-    for (const [w, alpha, dark] of [[0.34, 0.28, false], [0.13, 0.85, true], [0.07, 1, false]] as const) {
+    // schlichte, dünne Linie in Reichsfarbe mit feinem dunklen Unterstrich (kein Leuchtrand)
+    for (const [w, dark] of [[0.075, true], [0.04, false]] as const) {
       for (const [x1, y1, x2, y2, col] of realmSegs) {
-        ctx.strokeStyle = dark ? 'rgba(10,8,6,0.85)' : withAlpha(lighten(col, alpha === 1 ? 12 : 0), alpha * 0.9);
+        ctx.strokeStyle = dark ? 'rgba(8,7,6,0.7)' : withAlpha(col, 0.95);
         ctx.lineWidth = S * w;
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       }
@@ -617,11 +647,6 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.fillText(text, x, y);
 }
 
-function lighten(hex: string, amt: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const c = (v: number) => Math.max(0, Math.min(255, v + amt)).toString(16).padStart(2, '0');
-  return `#${c(n >> 16)}${c((n >> 8) & 255)}${c(n & 255)}`;
-}
 
 function shade(hex: string, amt: number): string {
   const n = parseInt(hex.slice(1), 16);

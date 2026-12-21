@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.6.2 – 21.12.2026 – Karte: dünne Grenzen, natürliche Flüsse; Übergabe-Doku
+- Reichsgrenzen als schlichte dünne Linie in Reichsfarbe (kein Leuchtrand mehr).
+- Flüsse folgen dem Gefälle als geschwungene Läufe, werden zur Mündung hin breiter, gedämpftes Blaugrau.
+- `AGENTS.md` (Projekt und Wurzel): Übergabe für jeden KI-Assistenten (z. B. ChatGPT) mit Regeln, Befehlen, Stand,
+  Wünschen des Auftraggebers und nächsten Schritten; ARCHITECTURE/PROJECT_STATUS/ROADMAP auf aktuellem Stand.
+
 ## 0.6.1 – 21.12.2026 – Schlichte schwarze Oberfläche (Wunsch Auftraggeber)
 - Papier-Optik entfernt: alle Fenster, Briefe, Berichte, Profile, Kanzler und Hinweise als schlichte schwarze Fenster.
 - Flache Knöpfe, ruhige Ränder, einheitliche Flächen in allen Reitern; Wachssiegel/Federzeichnungen in Dialogen entfernt.

@@ -3,6 +3,8 @@
 Dark-Medieval-Grand-Strategy (Einzelspieler, offline, rundenbasiert) für iPhone/iPad als HTML5-Web-App.
 Leitmotiv: „Könige sterben. Dynastien überdauern.“
 
+Hinweis: `AGENTS.md` enthält dieselben Regeln plus eine vollständige Übergabe für andere Assistenten (z. B. ChatGPT).
+
 ## Zu Beginn jeder Sitzung lesen
 `PROJECT_STATUS.md` (Stand, offene Punkte) → `GAME_DESIGN.md` (vollständige Regeln aus dem Master-Prompt 4.0,
 mit Umsetzungsstatus je Kapitel) → `ARCHITECTURE.md` → bei Bedarf `DATA_MODELS.md`, `BALANCING.md`, `AI_DESIGN.md`,

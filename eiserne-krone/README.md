@@ -22,7 +22,7 @@ npm run sim -- 100 4                 # Headless-Balancing-Simulation
 ```
 
 ## Dokumentation
-`CLAUDE.md` (Regeln) · `PROJECT_STATUS.md` · `GAME_DESIGN.md` · `ARCHITECTURE.md` · `DATA_MODELS.md` · `BALANCING.md` ·
+`AGENTS.md` (Einstieg für jeden KI-Assistenten) · `CLAUDE.md` (Regeln) · `PROJECT_STATUS.md` · `GAME_DESIGN.md` · `ARCHITECTURE.md` · `DATA_MODELS.md` · `BALANCING.md` ·
 `AI_DESIGN.md` · `ART_DIRECTION.md` · `TESTING.md` · `ROADMAP.md` · `CHANGELOG.md`
 
 ## Spätere iOS-App (noch nicht umgesetzt)
