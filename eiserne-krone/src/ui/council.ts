@@ -4,7 +4,7 @@ import { compareIds, getRelation, ownedProvinces, playerRealm, realmsBorder } fr
 import type { CouncilRole, GameState, Realm } from '../core/types';
 import { SKILL_NAMES } from '../data/dynasty';
 import { kingdomById } from '../data/kingdoms';
-import { COUNCIL, COUNCIL_ORDER, POLITICS, TREATIES, TREATY_ORDER, WAR_GOAL_ORDER, WAR_GOALS } from '../data/politics';
+import { COUNCIL, COUNCIL_ORDER, POLITICS, roleTitle, TREATIES, TREATY_ORDER, WAR_GOAL_ORDER, WAR_GOALS } from '../data/politics';
 import { ageOf, effectiveSkill, opinionOf } from '../characters/family';
 import { marriageTie } from '../characters/marriage';
 import { councilBlocker, councilCandidates, councilEffects, councillor } from '../politics/council';
@@ -45,7 +45,7 @@ function seat(st: GameState, realm: Realm, role: CouncilRole): string {
   const loyalty = opinionOf(c, realm.rulerId);
   const disloyal = loyalty <= POLITICS.disloyalOpinion;
   return `<div class="seat"><div class="row" style="flex-wrap:nowrap">${portraitSvg(c, realm.color, false, ageOf(st, c), 'portrait small')}
-    <span><b>${def.name}</b> · ${nameLink(st, c)}<br><small>${SKILL_NAMES[def.skill]} <b>${effectiveSkill(c, def.skill)}</b> · Loyalität <b class="${loyalty >= 0 ? 'pos' : 'neg'}">${signed(loyalty)}</b>${disloyal ? ' · <span class="neg">illoyal: wirkt nur halb</span>' : ''}</small></span></div>
+    <span><b>${roleTitle(role, c.gender)}</b> · ${nameLink(st, c)}<br><small>${SKILL_NAMES[def.skill]} <b>${effectiveSkill(c, def.skill)}</b> · Loyalität <b class="${loyalty >= 0 ? 'pos' : 'neg'}">${signed(loyalty)}</b>${disloyal ? ' · <span class="neg">illoyal: wirkt nur halb</span>' : ''}</small></span></div>
     <div class="effect">${esc(effectText(st, realm, role))}</div>
     <small class="muted">${esc(def.text)}</small>
     <div class="row"><button data-act="council-open" data-role="${role}">Ersetzen</button>${role === 'chancellor' ? '<button data-act="task-open">Auftrag</button>' : ''}<button data-act="council-dismiss" data-role="${role}">Entlassen</button></div></div>`;

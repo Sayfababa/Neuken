@@ -13,7 +13,7 @@ export type TerrainId =
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export type WorldShape = 'continent' | 'inland_sea' | 'mountainous' | 'forested' | 'coastal';
 export type BuildingType =
-  | 'farm' | 'lumber_camp' | 'quarry' | 'iron_mine' | 'fishery' | 'market' | 'barracks' | 'town_hall';
+  | 'farm' | 'lumber_camp' | 'quarry' | 'iron_mine' | 'fishery' | 'market' | 'barracks' | 'town_hall' | 'walls';
 export type UnitType = 'militia' | 'spearmen' | 'archers' | 'light_cavalry';
 export type LaborMode = 'balanced' | 'food' | 'manual';
 export type SkillId = 'diplomacy' | 'administration' | 'military' | 'learning';

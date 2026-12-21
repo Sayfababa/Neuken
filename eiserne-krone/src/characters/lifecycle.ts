@@ -4,7 +4,7 @@ import { addChronicle, addNotice, compareIds, monthOf } from '../core/queries';
 import type { Character, GameState, Realm } from '../core/types';
 import { AMBITIONS, ambitionById } from '../data/ambitions';
 import { LIFE } from '../data/dynasty';
-import { COUNCIL, COUNCIL_ORDER, POLITICS } from '../data/politics';
+import { COUNCIL_ORDER, POLITICS, roleTitle } from '../data/politics';
 import { councilEffects } from '../politics/council';
 import { addCharacter, addMemory, addNoble, finishEducation, pickName, randomTraits } from './create';
 import { ageOf, childrenOf, effectiveSkill, governing, isAdult, isRulerSomewhere, traitSum } from './family';
@@ -34,7 +34,7 @@ export function killCharacter(state: GameState, c: Character, cause: string): vo
     for (const role of COUNCIL_ORDER) {
       if (realm.council?.[role] !== c.id) continue;
       realm.council[role] = null;
-      if (realm.isPlayer && realm.alive) addNotice(state, realm.id, `${c.firstName}, Euer ${COUNCIL[role].name}, ist gestorben (${cause}). Das Amt ist frei.`, 'warning');
+      if (realm.isPlayer && realm.alive) addNotice(state, realm.id, `${c.firstName}, ${c.gender === 'female' ? 'Eure' : 'Euer'} ${roleTitle(role, c.gender)}, ist gestorben (${cause}). Das Amt ist frei.`, 'warning');
     }
   }
   for (const realm of Object.values(state.realms).sort((a, b) => compareIds(a.id, b.id))) {

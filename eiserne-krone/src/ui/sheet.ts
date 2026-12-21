@@ -2,12 +2,13 @@
 import { buildBlocker, canAfford, recruitBlocker, recruitCost, upgradeCost } from '../core/commands';
 import { armiesOnTile, armySize } from '../core/queries';
 import { RESOURCE_IDS, type BuildingType, type GameState, type Resources } from '../core/types';
-import { BUILDINGS, BUILDING_ORDER } from '../data/buildings';
+import { BUILDINGS, BUILDING_ORDER, WALL_NAMES } from '../data/buildings';
+import { BALANCE } from '../data/balance';
 import { kingdomById } from '../data/kingdoms';
 import { TERRAIN } from '../data/terrain';
 import { UNITS, UNIT_ORDER } from '../data/units';
 import { civilianWorkforce, freeWorkers } from '../economy/labor';
-import { buildingYield, estimateYield, provinceBuildings, provinceTax, requiredWorkers } from '../economy/production';
+import { buildingYield, estimateYield, fortLevelOf, provinceBuildings, provinceTax, requiredWorkers } from '../economy/production';
 import { armyLabel } from '../military/army';
 import { isSupplied } from '../simulation/military-phase';
 import { esc } from './dom';
@@ -92,7 +93,7 @@ function buildTab(ctx: SheetCtx, provinceId: string): string {
     const terr = TERRAIN[st.tiles[ctx.tile].terrain].name;
     return here ? '' : `<p class="muted">Auf ${terr} lässt sich hier nichts errichten. Wählt ein anderes Feld der Provinz – Ackerland und Grasland für Höfe, Wälder für Holz, Hügel und Berge für Stein und Eisen, Küsten für Fischerei. Städtische Gebäude entstehen an der Burg.</p>`;
   }
-  return `<p class="muted">${seat ? 'An der Burg: Markt, Amtshaus und Kaserne.' : 'Wählt ein Gebäude für dieses Feld. Erträge gelten im Jahresmittel bei voller Besetzung.'}</p><div class="bcards">${cards.join('')}</div>`;
+  return `<p class="muted">${seat ? 'An der Burg: Markt, Amtshaus, Kaserne und Stadtmauer.' : 'Wählt ein Gebäude für dieses Feld. Erträge gelten im Jahresmittel bei voller Besetzung.'}</p><div class="bcards">${cards.join('')}</div>`;
 }
 
 function buildingsList(ctx: SheetCtx, provinceId: string, own: boolean): string {
@@ -107,14 +108,17 @@ function buildingsList(ctx: SheetCtx, provinceId: string, own: boolean): string 
     let actions = '';
     if (own) {
       if (b.buildMonthsLeft > 0 && !b.upgrading) actions = `<button data-act="cancel" data-id="${b.id}">Abbrechen</button>`;
-      else {
+      else if (requiredWorkers(b) === 0) {
+        const uc = upgradeCost(b.type, b.level);
+        actions = b.level < def.maxLevel && b.buildMonthsLeft === 0 ? `<button data-act="upgrade" data-id="${b.id}" ${canAfford(st.realms[b.realmId].resources, uc) ? '' : 'disabled'}>${b.type === 'walls' ? `Zur ${WALL_NAMES[b.level + 1]}` : 'Ausbauen'} <small>(${costText(uc)})</small></button>` : '';
+      } else {
         const uc = upgradeCost(b.type, b.level);
         actions = `<div class="row" style="flex-wrap:nowrap;gap:4px"><button class="icon" data-act="workers" data-id="${b.id}" data-d="-5" aria-label="Weniger Arbeiter">−</button>
           <span style="text-align:center;min-width:3.6em"><small>Arbeiter</small><br>${b.workers}/${requiredWorkers(b)}</span><button class="icon" data-act="workers" data-id="${b.id}" data-d="5" aria-label="Mehr Arbeiter">+</button></div>
           ${b.level < def.maxLevel && b.buildMonthsLeft === 0 ? `<button data-act="upgrade" data-id="${b.id}" ${canAfford(st.realms[b.realmId].resources, uc) ? '' : 'disabled'} style="margin-top:4px">Ausbauen <small>(${costText(uc)})</small></button>` : ''}`;
       }
     }
-    return `<div class="bld"><span class="row" style="flex-wrap:nowrap">${bigIcon(b.type)}<span><b>${def.name}${b.level > 1 ? ` (Stufe ${b.level})` : ''}</b>${b.tile === ctx.tile ? ' <small>· dieses Feld</small>' : ''}<br><small>${status}</small></span></span><span>${actions}</span></div>`;
+    return `<div class="bld"><span class="row" style="flex-wrap:nowrap">${bigIcon(b.type)}<span><b>${b.type === 'walls' ? `${WALL_NAMES[b.level]} (Stadtmauer ${b.level}/3)` : `${def.name}${b.level > 1 ? ` (Stufe ${b.level})` : ''}`}</b>${b.tile === ctx.tile ? ' <small>· dieses Feld</small>' : ''}<br><small>${status}</small></span></span><span>${actions}</span></div>`;
   }).join('')}</div>`;
 }
 
@@ -155,7 +159,7 @@ export function sheetHtml(ctx: SheetCtx): string {
   const crest = owner ? crestSvg(kingdomById(owner.templateId).charge, owner.color) : "";
   const who = !owner ? `Herrenloses Land · ${p.neutralGarrison} Bauern unter Waffen` : `${esc(owner.name)}${ctrl && ctrl.id !== owner.id ? ` · <span class="warn">besetzt von ${esc(ctrl.name)}</span>` : ''}`;
   const head = `<div class="grab"></div><div class="head">${owner ? crest : icon('castle', 'crest')}<h2>${esc(p.name)}${seat ? '' : ' <small style="font-family:var(--body);font-weight:400">· Umland</small>'}<span class="sub">${who}</span></h2>${close}</div>`;
-  const siege = p.siege ? `<p class="warn">Belagert von ${esc(st.realms[p.siege.realmId].name)} – ${p.siege.progress}. Monat.</p>` : '';
+  const siege = p.siege ? `<p class="warn">Belagert von ${esc(st.realms[p.siege.realmId].name)} – Monat ${p.siege.progress} von ${BALANCE.military.siegeMonths + fortLevelOf(st, p.id)}. Ein Entsatzheer auf der Burg bricht die Belagerung.</p>` : '';
   const tabs: Array<[SheetTab, string]> = own ? [['overview', 'Übersicht'], ['build', 'Bauen'], ...(seat ? [['troops', 'Truppen'] as [SheetTab, string]] : [])] : [];
   const tab = tabs.some(([k]) => k === ctx.tab) ? ctx.tab : 'overview';
   const tabBar = tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, n]) => `<button data-act="stab" data-t="${k}" class="${k === tab ? 'sel' : ''}">${n}</button>`).join('')}</div>` : '';
@@ -165,8 +169,8 @@ export function sheetHtml(ctx: SheetCtx): string {
   else {
     const visible = ctx.visible.has(p.seatTile);
     const facts = visible ? `<div class="facts"><div><b>${p.population}</b><small>Einwohner</small></div>
-      ${own ? `<div><b>${freeWorkers(st, p)}</b><small>freie Hände von ${civilianWorkforce(p)}</small></div><div><b>${provinceTax(st, p, st.playerRealmId)}</b><small>Gold Steuern</small></div>`
-        : `<div><b>${p.integration} %</b><small>Integration</small></div><div><b>${p.fortLevel || '–'}</b><small>Befestigung</small></div>`}</div>` : '<p class="muted">Keine frischen Kundschafterberichte.</p>';
+      ${own ? `<div><b>${freeWorkers(st, p)}</b><small>freie Hände von ${civilianWorkforce(p)}</small></div><div><b>${provinceTax(st, p, st.playerRealmId)}</b><small>Gold Steuern</small></div><div><b>${fortLevelOf(st, p.id) || '–'}</b><small>Befestigung</small></div>`
+        : `<div><b>${p.integration} %</b><small>Integration</small></div><div><b>${fortLevelOf(st, p.id) || '–'}</b><small>Befestigung</small></div>`}</div>` : '<p class="muted">Keine frischen Kundschafterberichte.</p>';
     const hint = !owner ? '<p>Besiegt das Aufgebot mit einem Heer und haltet die Burg einen Monat – dann gehört das Land Euch.</p>'
       : own && !seat ? '<p class="muted">Im Reiter „Bauen“ seht Ihr, was auf diesem Feld entstehen kann.</p>' : '';
     body = `<p class="muted">Feld: ${esc(traits)}</p>${siege}${facts}${hint}${armyBlock(ctx)}${visible ? `<h3>Gebäude</h3>${buildingsList(ctx, p.id, own)}` : ''}`;

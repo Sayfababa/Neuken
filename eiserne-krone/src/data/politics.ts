@@ -1,22 +1,26 @@
 // Rat, Verträge, Kriegsziele (Kap. 31, 45, 47). Alle Werte hier, Wirkungen in src/politics/.
 import type { CouncilRole, SkillId, TreatyType, WarGoal } from '../core/types';
 
-export interface CouncilDef { id: CouncilRole; name: string; /** Genitiv: „das Amt des …“ */ gen: string; skill: SkillId; text: string; icon: string }
+export interface CouncilDef { id: CouncilRole; name: string; /** Genitiv: „das Amt des …“ */ gen: string; /** weibliche Amtsbezeichnung */ female: string; skill: SkillId; text: string; icon: string }
 
 export const COUNCIL: Record<CouncilRole, CouncilDef> = {
-  chancellor: { id: 'chancellor', name: 'Kanzler', gen: 'Kanzlers', skill: 'diplomacy', icon: 'scroll',
+  chancellor: { id: 'chancellor', name: 'Kanzler', gen: 'Kanzlers', female: 'Kanzlerin', skill: 'diplomacy', icon: 'scroll',
     text: 'Pflegt die Beziehungen zu einem gewählten Reich (+2 je Monat, ab Diplomatie 10 +3) und stärkt Verhandlungen (± je Punkt über 5).' },
-  marshal: { id: 'marshal', name: 'Marschall', gen: 'Marschalls', skill: 'military', icon: 'war',
+  marshal: { id: 'marshal', name: 'Marschall', gen: 'Marschalls', female: 'Marschallin', skill: 'military', icon: 'war',
     text: 'Feldherrenkunst: +1 % Kampfkraft je Militärpunkt über 5 (höchstens +10 %).' },
-  steward: { id: 'steward', name: 'Schatzmeister', gen: 'Schatzmeisters', skill: 'administration', icon: 'gold',
+  steward: { id: 'steward', name: 'Schatzmeister', gen: 'Schatzmeisters', female: 'Schatzmeisterin', skill: 'administration', icon: 'gold',
     text: 'Steuereinnahmen +1 % je Verwaltungspunkt über 5 (höchstens +10 %).' },
-  spymaster: { id: 'spymaster', name: 'Spionagemeister', gen: 'Spionagemeisters', skill: 'diplomacy', icon: 'quill',
+  spymaster: { id: 'spymaster', name: 'Spionagemeister', gen: 'Spionagemeisters', female: 'Spionagemeisterin', skill: 'diplomacy', icon: 'quill',
     text: 'Kundschafter: ab Diplomatie 8 reicht die Sicht ein Feld weiter.' },
-  chaplain: { id: 'chaplain', name: 'Hofgeistlicher', gen: 'Hofgeistlichen', skill: 'learning', icon: 'prestige',
+  chaplain: { id: 'chaplain', name: 'Hofgeistlicher', gen: 'Hofgeistlichen', female: 'Hofgeistliche', skill: 'learning', icon: 'prestige',
     text: 'Stabilität +0,3 je Bildungspunkt über 5; ab Bildung 10 jedes Jahr +1 Legitimität.' },
-  physician: { id: 'physician', name: 'Hofarzt', gen: 'Hofarztes', skill: 'learning', icon: 'people',
+  physician: { id: 'physician', name: 'Hofarzt', gen: 'Hofarztes', female: 'Hofärztin', skill: 'learning', icon: 'people',
     text: 'Senkt die Sterblichkeit am Hof um 2 % je Bildungspunkt (höchstens 30 %).' },
 };
+/** Amtsbezeichnung passend zum Geschlecht der Person */
+export function roleTitle(role: CouncilRole, gender: 'male' | 'female'): string {
+  return gender === 'female' ? COUNCIL[role].female : COUNCIL[role].name;
+}
 export const COUNCIL_ORDER: readonly CouncilRole[] = ['chancellor', 'marshal', 'steward', 'spymaster', 'chaplain', 'physician'];
 
 export const POLITICS = {

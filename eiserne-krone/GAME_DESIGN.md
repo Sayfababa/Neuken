@@ -105,6 +105,11 @@ Faktoren: Gelände, Befestigung (+20 %/Stufe), Konter, Moral, Versorgung (−20 
 max. +20 %), ±10 % seed-basierter Zufall je Phase. Bericht nennt Gründe. Verlierer zieht sich zurück (oder wird aufgerieben).
 Versorgung: ≤ 2 Felder von eigenem kontrolliertem Gebiet, sonst 3 % Abnutzung und Moralverlust je Monat.
 Belagerung: Armee auf Verwaltungssitz ohne Verteidiger: 1 Monat + Befestigungsstufe → Besetzung (Kontrolle, nicht Besitz).
+Befestigungsstufe = Grundbefestigung (Hauptstadt 1) + Stadtmauer (0.6.0): Palisade (Stufe 1; 70 Gold, 80 Holz, 20 Stein),
+Steinmauer (2; 150 Gold, 30 Holz, 160 Stein), Festungsmauer (3; 300 Gold, 320 Stein, 30 Eisen), nur am Verwaltungssitz,
+Ausbau dauert 2 Monate + aktuelle Stufe. Je Stufe +1 Belagerungsmonat und +20 % Verteidigung am Sitz. Gelingt die
+Belagerung, verliert eine Stein-/Festungsmauer eine Stufe (Bresche). KI baut Mauern in Grenzprovinzen, im Krieg bevorzugt,
+und verstärkt sie im Krieg oder bei vollem Lager. **Offen:** durchgehende Grenzwälle, Belagerungsgerät, Aushungern.
 Herrenlose Provinzen: Aufgebot (12 % der Bevölkerung) besiegen, Sitz 1 Monat halten → Besitz (Integration 0).
 Krieg (Kap. 31/32): Kriegsziele Grenzprovinzen erobern (5 Stabilität, Friedensschwelle 35), Rückeroberung (nur mit
 Anspruch, 0 Stabilität, 25), Tribut (3, 25; Gold 150 + 40 je Provinz, höchstens der Schatz), Handelsrechte (2, 20;

@@ -5,6 +5,8 @@ Aufruf (im Ordner eiserne-krone): python3 tools/slice_assets.py
 - Fast unsichtbare Randpixel (Deckkraft < 24) werden entfernt (roter Freistell-Saum).
 - Verkleinern mit vormultiplizierter Transparenz, damit keine Farbsäume entstehen.
 - Jedes Motiv wird auf seinen sichtbaren Inhalt zugeschnitten.
+- Farbgebung „düster“ (Rückmeldung Auftraggeber: zu hell, zu fröhlich): Sättigung und Helligkeit je Ordner
+  gesenkt, Schatten leicht kalt, Kontrast angehoben (GRADE).
 """
 from pathlib import Path
 from PIL import Image
@@ -32,7 +34,37 @@ def resize(im: Image.Image, w: int, h: int | None = None) -> Image.Image:
     return im.convert('RGBa').resize((w, h), Image.LANCZOS).convert('RGBA')
 
 
+# (Sättigung, Helligkeit, Kontrast) je Ordner bzw. Datei – 1,0 = unverändert
+GRADE = {
+    'terrain': (0.5, 0.66, 1.12), 'settlements': (0.6, 0.76, 1.1), 'buildings': (0.6, 0.76, 1.1),
+    'units': (0.65, 0.8, 1.08), 'heraldry': (0.75, 0.85, 1.05), 'icons': (0.75, 0.88, 1.05),
+    'portraits': (0.8, 0.88, 1.06), 'backgrounds': (0.6, 0.7, 1.1),
+    'ui/parchment': (0.55, 0.68, 1.08), 'ui/button_gold': (0.5, 0.62, 1.1), 'ui/frame': (0.6, 0.75, 1.05),
+    'ui/button': (0.7, 0.8, 1.05), 'ui/button_pressed': (0.7, 0.8, 1.05), 'ui/seal': (0.8, 0.8, 1.05),
+    'ui/divider': (0.6, 0.75, 1.0), 'ui': (0.7, 0.8, 1.05),
+}
+
+
+def grade(im: Image.Image, path: str) -> Image.Image:
+    key = path.rsplit('.', 1)[0]
+    g = GRADE.get(key) or GRADE.get(key.split('/')[0])
+    if not g:
+        return im
+    sat, bright, contrast = g
+    a = np.array(im.convert('RGBA')).astype(np.float32) / 255.0
+    rgb = a[..., :3]
+    lum = (rgb * np.array([0.299, 0.587, 0.114], dtype=np.float32)).sum(-1, keepdims=True)
+    rgb = lum + (rgb - lum) * sat                                   # entsättigen
+    rgb = np.clip((rgb - 0.5) * contrast + 0.5, 0, 1)                # Kontrast
+    rgb = rgb * bright                                              # abdunkeln
+    shadow = (1 - lum) ** 2                                         # kalte, grünlich-graue Schatten
+    rgb = rgb * (1 - 0.08 * shadow * np.array([1.0, 0.6, -0.2], dtype=np.float32))
+    a[..., :3] = np.clip(rgb, 0, 1)
+    return Image.fromarray((a * 255 + 0.5).astype(np.uint8), 'RGBA')
+
+
 def save(im: Image.Image, path: str, quality: int = 86) -> None:
+    im = grade(im, path)
     p = OUT / path
     p.parent.mkdir(parents=True, exist_ok=True)
     im.save(p, 'WEBP', quality=quality, method=6)
@@ -134,7 +166,7 @@ def main() -> None:
         save(resize(trim(sheet.crop(b)), sizes['corner']), f'ui/{name}.webp')
     title = Image.open(SRC / '10-title.png').convert('RGB')
     (OUT / 'backgrounds').mkdir(parents=True, exist_ok=True)
-    title.resize((760, round(title.height * 760 / title.width)), Image.LANCZOS).save(OUT / 'backgrounds/title.webp', 'WEBP', quality=82)
+    grade(title.resize((760, round(title.height * 760 / title.width)), Image.LANCZOS), 'backgrounds/title.webp').convert('RGB').save(OUT / 'backgrounds/title.webp', 'WEBP', quality=82)
 
 if __name__ == '__main__':
     main()

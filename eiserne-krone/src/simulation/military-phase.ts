@@ -1,4 +1,6 @@
 // Rundenphasen 5–7 und 9 (Rekrutierung): Versorgung, Bewegung, Kämpfe, Belagerungen.
+import { WALL_NAMES } from '../data/buildings';
+import { fortLevelOf } from '../economy/production';
 import { indexDistance } from '../core/hex';
 import {
   addChronicle, addNotice, armySize, atWar, compareIds, newId,
@@ -58,7 +60,7 @@ function retreat(state: GameState, army: Army): void {
 
 function applyOutcome(state: GameState, attacker: Army, defender: Army | null, tile: number, provinceId: string | null): void {
   const fort = provinceId && state.provinces[provinceId].seatTile === tile && defender && state.provinces[provinceId].controllerId === defender.ownerId
-    ? state.provinces[provinceId].fortLevel : 0;
+    ? fortLevelOf(state, provinceId) : 0;
   const def = defender ? sideOf(state, defender, isSupplied(state, defender)) : neutralSide(state.provinces[provinceId!].neutralGarrison);
   const out = resolveBattle(state, tile, sideOf(state, attacker, isSupplied(state, attacker)), def, fort);
   removeSoldiers(state, attacker, out.attackerLosses, true);
@@ -163,9 +165,15 @@ export function siegePhase(state: GameState): void {
     sieged.add(pid);
     if (!p.siege || p.siege.realmId !== army.ownerId) p.siege = { realmId: army.ownerId, progress: 0 };
     p.siege.progress += 1;
-    const needed = M.siegeMonths + (p.ownerId === army.ownerId ? 0 : p.fortLevel);
+    const needed = M.siegeMonths + (p.ownerId === army.ownerId ? 0 : fortLevelOf(state, pid));
     if (p.siege.progress < needed) continue;
     p.siege = null;
+    // Bresche: eine gestürmte Stein- oder Festungsmauer verliert eine Stufe
+    const wall = Object.values(state.buildings).find((b) => b.provinceId === pid && b.type === 'walls' && b.buildMonthsLeft === 0);
+    if (wall && wall.level > 1) {
+      wall.level -= 1;
+      if (p.ownerId) addNotice(state, p.ownerId, `Die Mauern von ${p.name} wurden gebrochen (nur noch ${WALL_NAMES[wall.level]}).`, 'war');
+    }
     const realm = state.realms[army.ownerId];
     if (p.ownerId === null) {
       transferProvince(state, pid, army.ownerId);

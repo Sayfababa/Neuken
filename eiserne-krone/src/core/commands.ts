@@ -12,7 +12,7 @@ import { findPath, canEnter } from '../military/pathfinding';
 import { applyPeace, declareWar, evaluatePeace, hasClaimOn } from '../military/war';
 import { appoint, councilBlocker } from '../politics/council';
 import { cancelTreaty, evaluateTreaty, giftBlocker, sendGift, signTreaty, treatyBetween, treatyBlocker } from '../politics/diplomacy';
-import { COUNCIL, TREATIES, WAR_GOALS } from '../data/politics';
+import { COUNCIL, roleTitle, TREATIES, WAR_GOALS } from '../data/politics';
 import { addChronicle, armySize, atWar, getRelation, newId, realmWars, realmsBorder } from './queries';
 import { RESOURCE_IDS, type BuildingType, type GameState, type LaborMode, type Resources, type SkillId, type UnitType, type CouncilRole, type TreatyType, type WarGoal } from './types';
 import { ageOf, isAdult } from '../characters/family';
@@ -67,6 +67,7 @@ function pay(have: Resources, cost: Partial<Resources>): Resources {
 
 export function upgradeCost(type: BuildingType, level: number): Partial<Resources> {
   const def = BUILDINGS[type];
+  if (def.levelCosts?.[level - 1]) return { ...def.levelCosts[level - 1] };
   const out: Partial<Resources> = {};
   for (const r of RESOURCE_IDS) if (def.cost[r]) out[r] = Math.ceil(def.cost[r]! * Math.pow(def.upgradeCostFactor, level));
   return out;
@@ -159,7 +160,7 @@ function execute(state: GameState, c: Command): CommandResult {
       const cost = upgradeCost(b.type, b.level);
       if (!canAfford(realm.resources, cost)) return fail(`Es fehlen: ${missingText(realm.resources, cost)}.`);
       b.paid = pay(realm.resources, cost);
-      b.buildMonthsLeft = def.buildMonths;
+      b.buildMonthsLeft = def.buildMonths + (b.type === 'walls' ? b.level : 0); // Steinmauern brauchen länger
       b.upgrading = true;
       return { ok: true, info: `Ausbau auf Stufe ${b.level + 1} begonnen.` };
     }
@@ -312,7 +313,8 @@ function execute(state: GameState, c: Command): CommandResult {
       const block = councilBlocker(state, realm, c.role, state.characters[c.characterId]);
       if (block) return fail(block);
       appoint(state, realm, c.role, c.characterId);
-      return { ok: true, info: `${state.characters[c.characterId].firstName} ist nun ${COUNCIL[c.role].name}.` };
+      const ch = state.characters[c.characterId];
+      return { ok: true, info: `${ch.firstName} ist nun ${roleTitle(c.role, ch.gender)}.` };
     }
     case 'SET_CHANCELLOR_TASK': {
       if (c.targetRealmId === null) { realm.chancellorTask = null; return { ok: true, info: 'Der Kanzler kehrt an den Hof zurück.' }; }

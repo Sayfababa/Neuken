@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.6.0 – 21.12.2026 – Düstere Optik, Stadtmauern (Rückmeldung Auftraggeber)
+- Optik deutlich düsterer und ernster: alle gemalten Bilder entsättigt und abgedunkelt (Bild-Pipeline), gedämpftes Gold,
+  gealtertes dunkles Pergament mit schwarzer Tinte und blutroten Überschriften, stärkere Vignette, gedämpfte Grenzen.
+- Neues Gebäude „Stadtmauer“ am Verwaltungssitz: Palisade → Steinmauer → Festungsmauer. Jede Stufe verlängert
+  Belagerungen um einen Monat und stärkt Verteidiger am Sitz um 20 %. Gestürmte Stein- und Festungsmauern verlieren eine
+  Stufe. Mauern sind auf der Karte sichtbar. Die KI baut und verstärkt Mauern an ihren Grenzen.
+- Belagerungsanzeige: „Monat X von Y“ und Hinweis auf Entsatz; Befestigung auch bei eigenen Provinzen angezeigt.
+- Weibliche Amtsbezeichnungen im Rat (Kanzlerin, Hofärztin …).
+
 ## 0.5.0 – 21.12.2026 – Phase 3a (Königlicher Rat, Verträge, Bündnisse, Kriegsziele)
 - Königlicher Rat (Kap. 45): Kanzler, Marschall, Schatzmeister, Spionagemeister, Hofgeistlicher, Hofarzt – echte
   Charaktere des Hofes mit messbarer Wirkung (Verhandlungen und Beziehungspflege, Kampfkraft, Steuern, Sichtweite,

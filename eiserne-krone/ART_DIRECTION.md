@@ -29,6 +29,15 @@ License), damit das Spiel offline funktioniert. Fließtext 16 px (Einstellung �
 - Karte: gemalte Geländeebene mit weichen Übergängen und Papierkorn, Küsten, Nebelwolken, Vignette.
 - Federzeichnungen je Ereigniskategorie (`ui/vignettes.ts`), Porträt des Kanzlers, Bildsymbole für Gebäude und Truppen.
 
+## Umsetzung 0.6.0 (Rückmeldung: „zu hell, zu fröhlich, nicht düster und ernst genug“)
+- Alle gemalten Bilder werden in `tools/slice_assets.py` (`GRADE`) farblich bearbeitet: Gelände Sättigung 50 %,
+  Helligkeit 66 %, Kontrast +12 %; Siedlungen/Gebäude 60 %/76 %; Einheiten, Wappen, Symbole, Porträts milder; Pergament
+  und Goldknöpfe deutlich gedämpft; Schatten leicht kalt. Kein Laufzeitaufwand auf dem Gerät.
+- Palette gedämpft: Gold #977A45/#BBA06A, Text #D3C6AA, Blutrot #6A1F1A, Pergament #A8926C; Pergament mit dunklem
+  Randverlauf; Tinte fast schwarz, Überschriften dunkles Blutrot; Erfolgsgrün und Warnrot entsättigt.
+- Karte: stärkere Vignette, gedämpfte Reichsgrenzen, schwächere Reichsfärbung, Ortsnamen in Knochenfarbe.
+- Stadtmauern werden um den Verwaltungssitz gezeichnet (Palisade, Steinmauer mit Ecktürmen, Festungsmauer mit Turmdächern).
+
 ## Regeln für künftige Assets
 Nur eigene oder korrekt lizenzierte Werke, Lizenz hier dokumentieren. Bilder als PNG/WebP/JPEG, Audio als MP3/WAV.
 Sprite-Atlanten für Karte, Porträts in einheitlichem Format. Animationen optional und ohne Einfluss auf die Spiellogik.

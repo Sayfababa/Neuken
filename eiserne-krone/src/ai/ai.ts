@@ -4,7 +4,7 @@ import { buildBlocker, canAfford, issue, recruitBlocker, upgradeCost, warBlocker
 import { indexDistance } from '../core/hex';
 import { rand } from '../core/rng';
 import {
-  armySize, atWar, compareIds, getRelation, monthOf, realmsBorder, ownedProvinces, productiveProvinces, realmArmies, realmWars,
+  armySize, atWar, compareIds, getRelation, monthOf, provinceNeighbors, realmsBorder, ownedProvinces, productiveProvinces, realmArmies, realmWars,
 } from '../core/queries';
 import type { AiPersonality, Army, BuildingType, GameState, Realm, SkillId, TreatyType, UnitType, WarGoal } from '../core/types';
 import { ageOf, governing, traitSum } from '../characters/family';
@@ -79,6 +79,7 @@ function manageEconomy(state: GameState, pc: Perception): void {
     market: pc.goldNet < 25 ? 1.3 : 0.5,
     town_hall: 0.7,
     barracks: pc.w.military > 1 ? 0.9 : 0.6,
+    walls: realmWars(state, realm.id).length ? 1.3 : 0.6,
   };
   let best: { type: BuildingType; pid: string; tile: number; u: number } | null = null;
   for (const p of productiveProvinces(state, realm.id)) {
@@ -89,7 +90,8 @@ function manageEconomy(state: GameState, pc: Perception): void {
         if (buildBlocker(state, realm.id, p.id, p.seatTile, type)) continue;
         if (type === 'barracks' && realmBuildings(state, realm.id).some((b) => b.type === 'barracks')) continue;
         if (type === 'town_hall' && p.population < 120) continue;
-        const u = need[type]! * pc.w.economy * (free >= def.workers ? 1 : 0.3);
+        if (type === 'walls' && !borderProvince(state, realm, p.id)) continue;
+        const u = need[type]! * (type === 'walls' ? pc.w.military : pc.w.economy) * (free >= def.workers ? 1 : 0.3);
         if (!best || u > best.u) best = { type, pid: p.id, tile: p.seatTile, u };
         continue;
       }
@@ -107,9 +109,24 @@ function manageEconomy(state: GameState, pc: Perception): void {
   if (canAfford(res, reserve)) issue(state, realm.id, { type: 'BUILD_STRUCTURE', provinceId: best.pid, tile: best.tile, building: best.type });
 }
 
+/** Grenzprovinz: grenzt an ein fremdes Reich (Mauerbau lohnt sich dort). */
+function borderProvince(state: GameState, realm: Realm, provinceId: string): boolean {
+  return provinceNeighbors(state, provinceId).some((n) => { const o = state.provinces[n].ownerId; return !!o && o !== realm.id; });
+}
+
 /** Ausbau bestehender Gebäude, wenn Arbeitskräfte und Mittel vorhanden sind. */
 function manageUpgrades(state: GameState, pc: Perception): void {
   const res = pc.realm.resources;
+  // Mauern an bedrohten Grenzen verstärken (im Krieg oder bei vollem Lager)
+  const rich = res.gold > 700 && res.stone > 250;
+  if (realmWars(state, pc.realm.id).length || rich) {
+    const wall = realmBuildings(state, pc.realm.id).filter((b) => b.type === 'walls' && b.buildMonthsLeft === 0 && b.level < 3 && borderProvince(state, pc.realm, b.provinceId))
+      .sort((a, b) => a.level - b.level || compareIds(a.id, b.id))[0];
+    if (wall) {
+      const cost = upgradeCost('walls', wall.level);
+      if (canAfford(res, { ...cost, gold: (cost.gold ?? 0) + 150 })) { issue(state, pc.realm.id, { type: 'UPGRADE_STRUCTURE', buildingId: wall.id }); return; }
+    }
+  }
   const cands = realmBuildings(state, pc.realm.id)
     .filter((b) => b.buildMonthsLeft === 0 && b.level < BUILDINGS[b.type].maxLevel && Object.keys(BUILDINGS[b.type].output).length > 0)
     .filter((b) => freeWorkers(state, state.provinces[b.provinceId]) >= BUILDINGS[b.type].workers)

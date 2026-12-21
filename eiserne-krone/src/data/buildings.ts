@@ -20,6 +20,8 @@ export interface BuildingDef {
   riverBonus?: number;
   maxLevel: number;
   upgradeCostFactor: number;
+  /** Feste Ausbaukosten je Zielstufe (Index 0 = Stufe 2); ersetzt upgradeCostFactor */
+  levelCosts?: Partial<Resources>[];
   unlocks?: string;
 }
 
@@ -86,10 +88,20 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
     output: {}, seasonProfile: 'none', terrain: {},
     maxLevel: 1, upgradeCostFactor: 1, unlocks: '+25 % Steuern in der Provinz',
   },
+  walls: {
+    id: 'walls', name: 'Stadtmauer', category: 'military', urban: true,
+    description: 'Befestigt den Verwaltungssitz: Stufe 1 Palisade, 2 Steinmauer, 3 Festungsmauer. Belagerer brauchen je Stufe einen Monat länger, Verteidiger kämpfen am Sitz um 20 % je Stufe stärker.',
+    cost: { gold: 70, wood: 80, stone: 20 }, buildMonths: 2, upkeepGold: 1, workers: 0,
+    output: {}, seasonProfile: 'none', terrain: {},
+    maxLevel: 3, upgradeCostFactor: 2.2, levelCosts: [{ gold: 150, wood: 30, stone: 160 }, { gold: 300, stone: 320, iron: 30 }], unlocks: 'Belagerung +1 Monat und Verteidigung +20 % je Stufe',
+  },
 };
 
+/** Bezeichnung der Mauer nach Ausbaustufe */
+export const WALL_NAMES = ['', 'Palisade', 'Steinmauer', 'Festungsmauer'] as const;
+
 export const BUILDING_ORDER: readonly BuildingType[] = [
-  'farm', 'fishery', 'lumber_camp', 'quarry', 'iron_mine', 'market', 'town_hall', 'barracks',
+  'farm', 'fishery', 'lumber_camp', 'quarry', 'iron_mine', 'market', 'town_hall', 'barracks', 'walls',
 ];
 
 export const MARKET_TRADE_BONUS = 0.02;

@@ -8,7 +8,7 @@
 | `npm run build && npm run e2e` | Playwright-Durchlauf im echten Chromium auf vier Viewports |
 | `npm run sim -- 100 4 [form]` | Headless-Balancing-Simulator, nur KI, druckt Kennzahlen, Exit-Code ≠ 0 bei Invariantenfehlern |
 
-## Abdeckung (Vitest, 79 Tests)
+## Abdeckung (Vitest, 81 Tests)
 - **core**: Offset↔axial, Nachbarn (Anzahl, Symmetrie), Distanz, Pixel↔Hex, RNG-Determinismus, unabhängige Ströme,
   Serialisierbarkeit des RNG-Zustands, Wertebereiche.
 - **world**: gleicher Seed = gleiche Welt, verschiedene Seeds verschieden; je Weltform 5 Seeds: Invarianten, Provinzen
@@ -31,6 +31,8 @@
   Merkmalswirkung (Gier → Steuern); Ambition wählen/erfüllen; Migration eines echten Version-1-Spielstands; Aufräumen.
 - **advisor**: erster Rat ist ein gültiger Bauplatz, Hunger wird dringend gemeldet, Landnahme bei starkem Heer, nichts nach Niederlage.
 - **events**: jedes Ereignis hat eine Option ohne Voraussetzungen.
+- **walls** (0.6.0): Mauer nur am Sitz, Wirkung erst nach Fertigstellung, Steinkosten, alte Stufe während des Ausbaus;
+  Belagerung dauert 1 + Befestigung Monate, Bresche senkt die Mauerstufe.
 - **politics** (Phase 3a): Startrat besetzt und regelkonform; Ernennungsregeln, Entlassung mit Erinnerung, Schatzmeister
   erhöht Steuern messbar; frei werdendes Amt nach Tod; Pakt verhindert Kriegserklärung, Kündigung kostet Beziehung/Prestige;
   Ablehnungssperre 6 Monate; Handelsgold in der Bilanz; Zugangsvertrag öffnet Gebiet; Geschenk inkl. Abschwächung;

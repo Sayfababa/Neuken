@@ -75,6 +75,13 @@ export function hasActiveBuilding(state: GameState, provinceId: string, type: Bu
   return provinceBuildings(state, provinceId).find((b) => b.type === type && b.buildMonthsLeft === 0);
 }
 
+/** Wirksame Befestigung eines Verwaltungssitzes: Grundbefestigung (Hauptstadt) + fertige Mauerstufe. */
+export function fortLevelOf(state: GameState, provinceId: string): number {
+  const p = state.provinces[provinceId];
+  const w = provinceBuildings(state, provinceId).find((b) => b.type === 'walls' && (b.buildMonthsLeft === 0 || b.upgrading));
+  return p.fortLevel + (w ? w.level : 0);
+}
+
 export function adminFactor(state: GameState, realmId: string): number {
   const g = governing(state, state.realms[realmId]);
   const admin = effectiveSkill(g, 'administration');

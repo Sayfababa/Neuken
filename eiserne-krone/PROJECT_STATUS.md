@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-**Aktuelle Phase:** Phase 3a abgeschlossen (0.5.0: Rat, Verträge, Bündnisse, Kriegsziele); als Nächstes Phase 3b.
+**Aktuelle Phase:** 0.6.0 (düstere Optik, Stadtmauern) nach Rückmeldung des Auftraggebers; als Nächstes Phase 3b.
 **Stand:** 21.12.2026
 
 ## Erledigt
@@ -17,14 +17,16 @@
   Zugang, Bündnis), Geschenke, Kanzlerauftrag, Bündnisverteidigung, Kriegsziele (Eroberung, Rückeroberung mit
   Ansprüchen, Tribut, Handelsrechte), KI-Diplomatie inkl. Angeboten an den Spieler, Navigationspunkt „Rat“,
   Spielstand-Migration 2 → 3.
+- 0.6.0: Optik düsterer (Bild-Pipeline + Palette), Stadtmauern in 3 Stufen mit Belagerungswirkung und Bresche, KI-Mauerbau.
 
 ## Testergebnisse (tatsächlich ausgeführt, Stand Phase 3a)
 - `npm run typecheck`: fehlerfrei.
-- `npm test`: 79/79 bestanden (9 Dateien).
-- `npm run e2e`: 128/128 Prüfungen bestanden (Rat-Ablauf 375×667, Dynastie-Ablauf + 375×667, 390×844, 430×932, 1024×768; Chromium-Emulation, kein echtes Gerät).
+- `npm test`: 81/81 bestanden (10 Dateien; Stand 0.6.0).
+- `npm run e2e`: 128/128 Prüfungen bestanden (auch nach 0.6.0) (Rat-Ablauf 375×667, Dynastie-Ablauf + 375×667, 390×844, 430×932, 1024×768; Chromium-Emulation, kein echtes Gerät).
 - `npm run sim -- 300 4`: 20 Läufe (5 Weltformen × 4 Seeds, je 25 Jahre) ohne Invariantenfehler. Je Lauf 1–34 Verträge
   geschlossen, Bündniskriege in 15 von 20 Läufen, Rat fast immer voll besetzt (6/6). In 3 Läufen (gleiche Reichskonstellation)
   bleibt es 25 Jahre ohne Krieg – so war es schon vor Phase 3a.
+- 0.6.0: `npm run sim -- 300 2` (10 Läufe) ohne Invariantenfehler; KI baut je Partie 9–17 Mauern (Testläufe über 15 Jahre).
 - Frühere Messungen (Phase 2): 600 Runden (50 Jahre) × 4 Seeds und 300 Runden × 15 Läufe fehlerfrei.
 - Messwerte: Rundenberechnung 12–24 ms (Node, steigt mit der Charakterzahl) bzw. 6–7 ms (Chromium, frühe Partie);
   Kartenbild 0,4–0,8 ms (Median, Chromium, Gelände aus Cache); nach 50 Jahren ca. 200–280 Charaktere (davon ca. 140–200
@@ -50,6 +52,8 @@
 - Bauernhof-Ertrag 30 (Auftraggeber); seitdem treten in Langzeitläufen vereinzelt Hungerphasen bei KI-Reichen auf.
 
 ## Offene Punkte / bekannte Einschränkungen
+- Durchgehende Grenzwälle (Idee des Auftraggebers, rote Linie im Screenshot) noch nicht umgesetzt; Mauern schützen bisher
+  nur Verwaltungssitze. Belagerungsgerät und Aushungern fehlen.
 - Kein Service Worker → noch nicht offline-fähig nach Installation (Phase 8).
 - Gold wird mittelfristig zu reichlich (BALANCING.md; in Langzeitläufen erreichen viele Reiche die Lagergrenze 20 000); Goldsenken kommen mit Phase 4.
 - Keine Koalitionen gegen übermächtige Reiche und keine Kriegsbeteiligung von Verbündeten des Angreifers (nur Verteidigung).

@@ -2,9 +2,9 @@
    Alle Texturen sind eigene SVG-Rauschfilter (keine Bilddateien). Palette siehe ART_DIRECTION.md */
 :root {
   color-scheme: dark;
-  --bg: #10100e; --iron: #1c1b18; --metal: #292720; --gold: #b89a5a; --gold-hi: #d4ba7d; --parch: #d8c6a0;
-  --blood: #742c2c; --green: #35452f; --blue: #3c4b59; --ink: #e5d6b8; --ink2: #a89c86; --line: #4a3f2c;
-  --quill: #2a1d12; --quill2: #5a4630;
+  --bg: #10100e; --iron: #1c1b18; --metal: #292720; --gold: #977a45; --gold-hi: #bba06a; --parch: #a8926c;
+  --blood: #6a1f1a; --green: #2f3b2a; --blue: #34414c; --ink: #d3c6aa; --ink2: #948a76; --line: #3e3526;
+  --quill: #1b120a; --quill2: #3e2f1f;
   --fs: 16px;
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
@@ -84,8 +84,8 @@ label { display: block; margin: 10px 0 4px; color: var(--ink2); font-size: .95em
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; }
 .kv span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
-.pos { color: #a8c886; } .neg { color: #e08a72; } .warn { color: #e8a66e; }
-.parch .pos { color: #2f5a1e; } .parch .neg, .parch .warn { color: #8a2a1a; }
+.pos { color: #8fa874; } .neg { color: #cf6f58; } .warn { color: #d39256; }
+.parch .pos { color: #1d3a10; } .parch .neg, .parch .warn { color: #6a1308; }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 2px; font-size: .84em; border: 1px solid #6a5634; color: var(--ink2); background: rgba(0, 0, 0, .2); }
 .blocker { color: #e08a72; font-size: .9em; }
 .parch .blocker, .letter .blocker { color: #8a2a1a; }
@@ -169,7 +169,7 @@ label { display: block; margin: 10px 0 4px; color: var(--ink2); font-size: .95em
   background: linear-gradient(#211d17, #100e0b), var(--grain); border-top: 2px solid #0a0907; box-shadow: inset 0 1px 0 #6f5c38, 0 -4px 10px rgba(0, 0, 0, .6); }
 .nav button { background: none; border: none; box-shadow: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--title); font-size: .74rem; letter-spacing: .05em; color: #8d826e; min-height: 54px; position: relative; }
 .nav button :is(svg,img) { width: 22px; height: 22px; }
-.nav button.sel { color: var(--gold-hi); text-shadow: 0 0 8px rgba(212, 186, 125, .45); }
+.nav button.sel { color: var(--gold-hi); text-shadow: 0 0 6px rgba(150, 40, 30, .6); }
 .nav button.sel::before { content: ''; position: absolute; top: -3px; width: 10px; height: 10px; background: var(--gold-hi); transform: rotate(45deg); box-shadow: 0 0 8px var(--gold); }
 
 /* Auswahl-Panel über der Karte */
@@ -185,7 +185,7 @@ label { display: block; margin: 10px 0 4px; color: var(--ink2); font-size: .95em
 .tabs { display: flex; gap: 6px; margin: 10px 0 6px; }
 .tabs button { flex: 1; min-height: 42px; padding: 4px 6px; font-family: var(--title); font-size: .8rem; letter-spacing: .04em; }
 .tabs button.sel { background: linear-gradient(#8a7442, #5d4c28 55%, #3f3319); border-color: var(--gold-hi); color: #fff3d6; }
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px; margin: 8px 0; }
 .facts div { background: rgba(0, 0, 0, .3); border: 1px solid #3a3122; border-radius: 3px; padding: 6px; text-align: center; }
 .facts b { display: block; font-size: 1.1rem; color: #f1e3c0; font-variant-numeric: tabular-nums; }
 .facts small { font-size: .75rem; }
@@ -207,14 +207,14 @@ label { display: block; margin: 10px 0 4px; color: var(--ink2); font-size: .95em
 .panel h2 { text-align: center; margin-top: 6px; }
 
 /* Dialoge: Briefe auf Pergament mit Wachssiegel */
-.modal { position: fixed; inset: 0; background: rgba(5, 4, 3, .8); display: flex; align-items: center; justify-content: center; z-index: 20; padding: max(16px, var(--safe-t)) 14px max(16px, var(--safe-b)); }
+.modal { position: fixed; inset: 0; background: rgba(3, 3, 2, .88); display: flex; align-items: center; justify-content: center; z-index: 20; padding: max(16px, var(--safe-t)) 14px max(16px, var(--safe-b)); }
 .modal .box { position: relative; width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto;
   background: var(--stains), var(--grain), radial-gradient(ellipse at 50% 40%, #e4d3ad, #cdb688 75%, #a98c5c); color: var(--quill);
   border-radius: 3px; padding: 18px 18px 16px; box-shadow: inset 0 0 34px rgba(90, 55, 20, .6), 0 12px 40px #000; }
-.modal .box h2 { color: #5a1d18; text-shadow: none; padding-right: 54px; }
-.modal .box h3 { color: #5a1d18; text-shadow: none; }
-.modal .box small, .modal .box .muted { color: var(--quill2); }
-.modal .box .cat { color: #7a4a2a; font-size: .85rem; font-style: italic; }
+.modal .box h2 { color: #4a0f0b; text-shadow: none; padding-right: 54px; }
+.modal .box h3 { color: #4a0f0b; text-shadow: none; }
+.modal .box small, .modal .box .muted { color: #2b1f13; }
+.modal .box .cat { color: #3e1a0c; font-weight: 600; font-size: .85rem; font-style: italic; }
 .modal .box p.text { font-size: 1.06rem; }
 .modal .box .waxseal { position: absolute; top: 10px; right: 12px; width: 50px; height: 50px; }
 .modal .box .vignette { display: block; width: 100%; height: 96px; margin: 8px 0; border-radius: 2px; }
@@ -224,7 +224,7 @@ label { display: block; margin: 10px 0 4px; color: var(--ink2); font-size: .95em
 .modal .box .kv span { color: var(--quill); }
 .modal .box .tag { color: #4a3220; border-color: #8a6a42; background: rgba(255, 255, 255, .15); }
 .modal .box button.link { color: #6a2a1e; text-shadow: none; }
-.modal .box .pos { color: #2f5a1e; } .modal .box .neg { color: #8a2a1a; }
+.modal .box .pos { color: #1d3a10; } .modal .box .neg { color: #6a1308; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(150px + var(--safe-b)); max-width: min(92vw, 520px); z-index: 30; padding: 10px 16px;
   background: var(--stains), radial-gradient(ellipse, #e4d3ad, #c8b083); color: var(--quill); border-radius: 3px; box-shadow: inset 0 0 18px rgba(90, 55, 20, .5), 0 6px 20px rgba(0, 0, 0, .8); font-weight: 600; }
 .toast.err { box-shadow: inset 0 0 18px rgba(140, 30, 20, .5), 0 0 0 2px #8a2a1a, 0 6px 20px rgba(0, 0, 0, .8); color: #5a1408; }
@@ -251,13 +251,13 @@ img.portrait { object-fit: cover; background: #14110d; }
 .menu .titlebg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; }
 .menu .titlebg + svg.scene { display: none; }
 /* Texturen und Bauteile aus dem gemalten Oberflächen-Bausatz */
-body { background: linear-gradient(rgba(8, 7, 6, .72), rgba(8, 7, 6, .82)), url(/assets/ui/leather.webp) 0 0 / 320px; }
+body { background: linear-gradient(rgba(6, 5, 4, .8), rgba(4, 4, 3, .9)), url(/assets/ui/leather.webp) 0 0 / 320px; }
 #app::before { opacity: .25; }
-.topbar, .nav { background: linear-gradient(rgba(10, 9, 8, .55), rgba(10, 9, 8, .7)), url(/assets/ui/iron.webp) center / 420px; }
+.topbar, .nav { background: linear-gradient(rgba(7, 7, 6, .7), rgba(5, 5, 4, .82)), url(/assets/ui/iron.webp) center / 420px; }
 .card, .frame { border: 16px solid transparent; border-image: url(/assets/ui/frame.webp) 46 fill / 16px stretch; background: none; padding: 6px 8px; }
 .parch, .letter, .modal .box, .toast {
-  background: url(/assets/ui/parchment.webp) center / 100% 100% no-repeat, #cdb688;
-  box-shadow: inset 0 0 22px rgba(70, 40, 12, .45), 0 10px 30px rgba(0, 0, 0, .8);
+  background: radial-gradient(ellipse at 50% 35%, rgba(60, 35, 12, 0) 40%, rgba(30, 16, 6, .45) 100%), url(/assets/ui/parchment.webp) center / 100% 100% no-repeat, #8a7454;
+  box-shadow: inset 0 0 40px rgba(30, 15, 4, .7), 0 10px 30px rgba(0, 0, 0, .9);
 }
 button { border: 7px solid transparent; border-image: url(/assets/ui/button.webp) 28 fill / 7px stretch; background: none; box-shadow: 0 2px 4px rgba(0, 0, 0, .6); }
 button:active { border-image-source: url(/assets/ui/button_pressed.webp); }
@@ -289,8 +289,8 @@ h3::after { background: url(/assets/ui/divider.webp) right center / 100% 100% no
 .rrow b { text-align: right; }
 .rlist { list-style: none; padding: 0; margin: 4px 0; }
 .rlist li { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px dashed rgba(90, 60, 30, .3); }
-.rlist .mk { flex: none; width: 1.2em; text-align: center; color: #5a1d18; font-weight: 700; }
-.rlist .k-warning, .rlist .k-war, .rlist .k-battle { color: #6a1a10; }
+.rlist .mk { flex: none; width: 1.2em; text-align: center; color: #4a0f0b; font-weight: 700; }
+.rlist .k-warning, .rlist .k-war, .rlist .k-battle { color: #5a120b; font-weight: 600; }
 .modal .box { padding: 40px 28px 30px; } .modal .box .waxseal { top: 22px; right: 22px; } .parch.advisor { padding: 16px 18px; }
 
 /* Königlicher Rat und Diplomatie (Phase 3a) */

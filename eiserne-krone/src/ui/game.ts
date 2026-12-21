@@ -19,7 +19,7 @@ import { icon } from './icons';
 import { economyPanel, warPanel } from './panels';
 import { candidatesHtml, chancellorTaskHtml, councilPanel, treatyOfferHtml, warGoalHtml, type CouncilSub } from './council';
 import { councillor } from '../politics/council';
-import { COUNCIL, POLITICS, TREATIES, WAR_GOALS } from '../data/politics';
+import { COUNCIL, POLITICS, TREATIES, WAR_GOALS, roleTitle } from '../data/politics';
 import type { CouncilRole, TreatyType, WarGoal } from '../core/types';
 import { dynastyPanel, marriageHtml, profileHtml, type DynSub } from './dynasty';
 import { sheetHtml, type SheetTab } from './sheet';
@@ -442,7 +442,7 @@ export class Game {
   /** Der Ratgeber spricht mit der Stimme des echten Kanzlers; ohne Kanzler berät der Hofschreiber. */
   private advisorName(): string {
     const c = councillor(this.state, playerRealm(this.state), 'chancellor');
-    return c ? `Kanzler ${c.firstName}` : 'Hofschreiber (kein Kanzler ernannt)';
+    return c ? `${roleTitle('chancellor', c.gender)} ${c.firstName}` : 'Hofschreiber (kein Kanzler ernannt)';
   }
 
   private renderAdvisor(): void {

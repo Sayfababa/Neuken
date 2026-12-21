@@ -1,6 +1,7 @@
 // Weltkarte (Canvas 2D): Gelände-Cache, Level of Detail, politische Ebenen, Armeen, Auswahl.
 // Die Karte liest den GameState nur; sie verändert ihn nie.
 import { EDGE_TO_DIRECTION, AXIAL_DIRECTIONS, hexCorners, indexOf, pixelToHex } from '../core/hex';
+import { fortLevelOf } from '../economy/production';
 import { armySize, compareIds } from '../core/queries';
 import type { GameState } from '../core/types';
 import { TERRAIN, isWater } from '../data/terrain';
@@ -395,7 +396,7 @@ export class MapRenderer {
       const p = st.provinces[t.provinceId];
       if (this.mode === 'political' && p.ownerId) {
         this.hexPath(ctx, t.index);
-        ctx.fillStyle = withAlpha(st.realms[p.ownerId].color, 0.17);
+        ctx.fillStyle = withAlpha(st.realms[p.ownerId].color, 0.12);
         ctx.fill();
         if (p.controllerId && p.controllerId !== p.ownerId) this.hatch(ctx, t.index, st.realms[p.controllerId].color);
       }
@@ -434,7 +435,7 @@ export class MapRenderer {
     ctx.lineCap = 'round';
     for (const [w, alpha, dark] of [[0.34, 0.28, false], [0.13, 0.85, true], [0.07, 1, false]] as const) {
       for (const [x1, y1, x2, y2, col] of realmSegs) {
-        ctx.strokeStyle = dark ? 'rgba(10,8,6,0.85)' : withAlpha(lighten(col, alpha === 1 ? 40 : 0), alpha);
+        ctx.strokeStyle = dark ? 'rgba(10,8,6,0.85)' : withAlpha(lighten(col, alpha === 1 ? 12 : 0), alpha * 0.9);
         ctx.lineWidth = S * w;
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       }
@@ -447,6 +448,8 @@ export class MapRenderer {
       const capital = !!owner && owner.capitalProvinceId === p.id;
       const name = p.siege ? 'besieged' : capital ? 'capital' : p.fortLevel > 0 ? 'fortress'
         : p.population < 150 ? 'hamlet' : p.population < 400 ? 'village' : p.population < 900 ? 'town' : 'city';
+      const walls = p.ownerId ? fortLevelOf(st, p.id) - p.fortLevel : 0;
+      if (walls > 0) drawWalls(ctx, c.x, c.y + S * 0.08, S, walls);
       const img = sprite(`settlements/${name}`);
       if (img) {
         const w = S * (capital || name === 'city' ? 1.9 : name === 'hamlet' ? 1.25 : 1.55);
@@ -566,9 +569,10 @@ export class MapRenderer {
     }
     // 9. Vignette (Bildschirmraum)
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const vg = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.35, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
+    const vg = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.22, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+    vg.addColorStop(0.55, 'rgba(4,4,3,0.25)');
+    vg.addColorStop(1, 'rgba(2,2,1,0.78)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, this.w, this.h);
     this.lastFrameMs = performance.now() - t0;
@@ -609,7 +613,7 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(12,10,7,0.85)';
   ctx.strokeText(text, x, y);
-  ctx.fillStyle = '#ecdcb6';
+  ctx.fillStyle = '#cbbd9c';
   ctx.fillText(text, x, y);
 }
 
@@ -633,4 +637,28 @@ export function withAlpha(hex: string, a: number): string {
 function rgbToHex(rgb: string): string {
   const m = rgb.match(/\d+/g)!.map(Number);
   return '#' + m.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+/** Stadtmauer um einen Verwaltungssitz: 1 Palisade (Holz), 2 Steinmauer, 3 Festungsmauer mit Türmen. */
+function drawWalls(ctx: CanvasRenderingContext2D, x: number, y: number, S: number, level: number): void {
+  const pts = hexCorners(x, y, S * 0.84).map(([px, py]) => [px, y + (py - y) * 0.72] as [number, number]);
+  const ring = () => { ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath(); };
+  ctx.save();
+  ctx.lineJoin = 'miter';
+  // Schlagschatten, Mauerkörper, Zinnen bzw. Pfahlspitzen
+  ring(); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = S * (level === 1 ? 0.13 : 0.17); ctx.stroke();
+  ring(); ctx.strokeStyle = level === 1 ? '#3a2a1a' : '#3b3833'; ctx.lineWidth = S * (level === 1 ? 0.08 : 0.11); ctx.stroke();
+  ctx.setLineDash(level === 1 ? [S * 0.025, S * 0.035] : [S * 0.05, S * 0.045]);
+  ring(); ctx.strokeStyle = level === 1 ? '#5c4429' : '#59554c'; ctx.lineWidth = S * (level === 1 ? 0.05 : 0.055); ctx.stroke();
+  ctx.setLineDash([]);
+  if (level >= 2) {
+    for (const [px, py] of pts) {
+      const r = S * (level === 3 ? 0.1 : 0.065);
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(px - r * 1.1, py - r * 0.6, r * 2.2, r * 2.2);
+      ctx.fillStyle = level === 3 ? '#4a463f' : '#423f39'; ctx.fillRect(px - r, py - r, r * 2, r * 2);
+      ctx.strokeStyle = '#1c1a17'; ctx.lineWidth = S * 0.015; ctx.strokeRect(px - r, py - r, r * 2, r * 2);
+      if (level === 3) { ctx.fillStyle = '#5e2a20'; ctx.beginPath(); ctx.moveTo(px - r * 1.1, py - r); ctx.lineTo(px, py - r * 2.3); ctx.lineTo(px + r * 1.1, py - r); ctx.closePath(); ctx.fill(); }
+    }
+  }
+  ctx.restore();
 }

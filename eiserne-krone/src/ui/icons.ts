@@ -39,6 +39,8 @@ const BIG: Record<string, string> = {
     <ellipse cx="22" cy="20" rx="10" ry="5" fill="${G}"/><path d="M31 20l8-5v10z" fill="${G}"/><circle cx="17" cy="19" r="1.2" fill="${D}"/>`,
   market: `<path d="M6 20h36l-4-8H10z" fill="#742c2c" stroke="${G}" stroke-width="1.5"/><path d="M10 20v20M38 20v20M6 40h36" stroke="${G}" stroke-width="2"/>
     <circle cx="20" cy="32" r="4" fill="${G}"/><circle cx="29" cy="33" r="3" fill="${G}"/>`,
+  walls: `<path d="M4 42V20h6v-4h5v4h6v-4h6v4h6v-4h5v4h6v22z" fill="#3a3833" stroke="${G}" stroke-width="1.5"/><path d="M4 28h40M4 35h40M14 20v8M26 28v7M36 20v8M18 35v7M32 35v7" stroke="#6b665c" stroke-width="1.2"/>
+    <path d="M19 42v-7a5 5 0 0110 0v7z" fill="#14110d" stroke="${G}" stroke-width="1.2"/>`,
   barracks: `<path d="M8 42V18l16-8 16 8v24z" fill="#292720" stroke="${G}" stroke-width="1.5"/><path d="M16 20l16 16M32 20L16 36" stroke="${G}" stroke-width="2.5"/>`,
   town_hall: `<path d="M6 42V22h36v20z" fill="#292720" stroke="${G}" stroke-width="1.5"/><path d="M4 22l20-12 20 12z" fill="#742c2c" stroke="${G}" stroke-width="1.5"/>
     <path d="M14 42V30M24 42V30M34 42V30" stroke="${G}" stroke-width="2"/><circle cx="24" cy="17" r="2" fill="${G}"/>`,
