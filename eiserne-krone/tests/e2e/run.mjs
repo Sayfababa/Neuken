@@ -93,7 +93,8 @@ async function flow(width, height, tag) {
   s = await st();
   check(`${tag}: Marschbefehl`, target !== null && s.armies[army.id].path.length > 0, `Ziel ${target}`);
   // Monate vergehen lassen (über den Button); Ereignisse werden beantwortet
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 16; i++) {
+    if (await page.locator('.modal [data-act=ok]').count()) { check(`${tag}: Monatsbericht`, (await page.textContent('.modal')).includes('Schatzkammer')); await page.click('.modal [data-act=ok]'); continue; }
     const modalOpen = await page.locator('.modal [data-act=opt]:not([disabled])').count();
     if (modalOpen) { await page.locator('.modal [data-act=opt]:not([disabled])').first().click(); check(`${tag}: Ereignisentscheidung`, true); continue; }
     await page.click('[data-act=next]');
@@ -109,6 +110,11 @@ async function flow(width, height, tag) {
     return { frame: frames.sort((a, b) => a - b)[5], turn: (performance.now() - t0) / 12 };
   });
   check(`${tag}: Messung`, perf.frame < 50 && perf.turn < 200, `Kartenbild ${perf.frame.toFixed(1)} ms (Median), Rundenberechnung ${perf.turn.toFixed(1)} ms (Chromium, Emulation)`);
+  while (await page.locator('.modal [data-act=ok], .modal [data-act=opt]:not([disabled])').count()) await page.locator('.modal [data-act=ok], .modal [data-act=opt]:not([disabled])').first().click();
+  // Kanzler schließen und wieder öffnen
+  await page.click('.advisor .advclose');
+  check(`${tag}: Kanzler einklappbar`, await page.locator('.advisor.mini').count() === 1);
+  await page.click('.advisor .who');
   const inv = await page.evaluate(() => window.__ek.invariants());
   check(`${tag}: Invarianten`, inv.length === 0, inv.slice(0, 2).join('; '));
   await page.screenshot({ path: join(out, `${tag}-5-after.png`) });
@@ -193,11 +199,13 @@ async function dynastyFlow() {
   check('dynastie: Nachfolger übernimmt', heir.id !== line && heir.alive && heir.dynastyId === ruler0.dynastyId, `${heir.firstName}, Regent: ${s.realms.k1.regentId ?? '–'}`);
   await page.click('.nav [data-tab=realm]');
   for (let i = 0; i < 6; i++) {
+    if (await page.locator('.modal [data-act=ok]').count()) { await page.click('.modal [data-act=ok]'); continue; }
     const opt = page.locator('.modal [data-act=opt]:not([disabled])');
     if (await opt.count()) { await opt.first().click(); continue; }
     await page.click('[data-act=next]');
     await page.waitForTimeout(100);
   }
+  while (await page.locator('.modal [data-act=ok], .modal [data-act=opt]:not([disabled])').count()) await page.locator('.modal [data-act=ok], .modal [data-act=opt]:not([disabled])').first().click();
   const inv = await page.evaluate(() => window.__ek.invariants());
   check('dynastie: Invarianten nach Herrscherwechsel', inv.length === 0, inv.slice(0, 2).join('; '));
   await page.click('.nav [data-tab=dynasty]');

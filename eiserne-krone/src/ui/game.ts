@@ -1,6 +1,6 @@
 // Spielansicht: Ressourcenleiste, Weltkarte, Zeitsteuerung, Navigation, Sheets, Dialoge.
 import { issue, type CommandPayload, type CommandResult } from '../core/commands';
-import { armiesOnTile, dateLabel, playerRealm, seasonOf } from '../core/queries';
+import { armiesOnTile, dateLabel, ownedProvinces, playerRealm, seasonOf } from '../core/queries';
 import type { GameState, SkillId, UnitType } from '../core/types';
 import { MONTH_NAMES, SEASON_NAMES } from '../data/balance';
 import { RECRUIT_LOT, RECRUIT_MAX } from '../data/units';
@@ -55,8 +55,7 @@ export class Game {
   private detach: (() => void) | null = null;
   private advisorEl!: HTMLElement;
   private adviceIndex = 0;
-  private advisorMini = false;
-  private news: string[] = [];
+  private advisorMini = (() => { try { return localStorage.getItem('eiserne-krone:advisorClosed') === '1'; } catch { return false; } })();
   private sheetTab: SheetTab = 'overview';
   private highlight: BuildingType | null = null;
   private onResize = () => this.renderer.resize();
@@ -357,6 +356,38 @@ export class Game {
     });
   }
 
+  /** Monatsbericht: was sich in Schatzkammer, Reich und Welt verändert hat (immer nach dem Monatswechsel). */
+  private monthReport(startTurn: number, before: Record<string, number>, popBefore: number, stabBefore: number, noticeStart: number, chronStart: number): void {
+    const st = this.state;
+    const pid = st.playerRealmId;
+    const realm = playerRealm(st);
+    const after = realm.resources as unknown as Record<string, number>;
+    const pop = ownedProvinces(st, pid).reduce((n, p) => n + p.population, 0);
+    const months = st.turn - startTurn;
+    const period = months > 1 ? `${dateLabel(startTurn, MONTH_NAMES)} – ${dateLabel(st.turn - 1, MONTH_NAMES)}` : dateLabel(startTurn, MONTH_NAMES);
+    const names: Array<[string, string]> = [['gold', 'Gold'], ['food', 'Nahrung'], ['wood', 'Holz'], ['stone', 'Stein'], ['iron', 'Eisen']];
+    const delta = (d: number) => `<b class="${d > 0 ? 'pos' : d < 0 ? 'neg' : ''}">${d === 0 ? '±0' : signed(d)}</b>`;
+    const res = names.map(([k, n]) => `<div class="rrow">${icon(k)}<span>${n}</span><span>${before[k]} → ${after[k]}</span>${delta(after[k] - before[k])}</div>`).join('')
+      + `<div class="rrow">${icon('people')}<span>Bevölkerung</span><span>${popBefore} → ${pop}</span>${delta(pop - popBefore)}</div>`
+      + `<div class="rrow">${icon('stability')}<span>Stabilität</span><span>${Math.round(stabBefore)} → ${Math.round(realm.stability)}</span>${delta(Math.round(realm.stability - stabBefore))}</div>`;
+    const mark: Record<string, string> = { war: '⚔', battle: '⚔', dynasty: '♛', warning: '!', info: '•' };
+    const mine = st.notices.slice(noticeStart).filter((n) => n.realmId === pid);
+    const seen = new Set<string>();
+    const events = mine.filter((n) => !seen.has(n.text) && seen.add(n.text))
+      .map((n) => `<li class="k-${n.kind}"><span class="mk">${mark[n.kind]}</span>${esc(n.text)}</li>`).join('');
+    const world = st.chronicle.slice(chronStart).filter((c) => !c.realmIds.includes(pid)).slice(-5)
+      .map((c) => `<li><span class="mk">•</span>${esc(c.text)}</li>`).join('');
+    const next = advise(st)[0];
+    this.eventOpen = true;
+    modal(`${WAX_SEAL}<div class="cat">Bericht des Kanzlers</div><h2>${esc(period)}</h2>
+      <h3>Schatzkammer und Volk</h3><div class="report">${res}</div>
+      <h3>In ${esc(realm.name)}</h3>${events ? `<ul class="rlist">${events}</ul>` : '<p class="muted">Ein ruhiger Monat ohne besondere Vorkommnisse.</p>'}
+      ${world ? `<h3>Aus der Welt</h3><ul class="rlist">${world}</ul>` : ''}
+      ${next && next.target.kind !== 'endTurn' ? `<h3>Mein Rat</h3><p>${esc(next.text)}</p>` : ''}
+      <button class="opt primary" data-act="ok" style="text-align:center">Weiter</button>`,
+    (_b, close) => { close(); this.eventOpen = false; this.refresh(); }, false);
+  }
+
   // ---------- Kanzler ----------
   private renderAdvisor(): void {
     const portrait = window.innerWidth < 700 || window.innerHeight > window.innerWidth;
@@ -368,8 +399,13 @@ export class Game {
     const a = list[this.adviceIndex % list.length];
     this.advisorEl.classList.toggle('urgent', a.urgent && !this.advisorMini);
     this.advisorEl.classList.toggle('mini', this.advisorMini);
-    const news = this.news.length ? `<div class="news">${this.news.map(esc).join(' · ')}</div>` : '';
-    this.advisorEl.innerHTML = `<button class="who" data-act="adv-mini" aria-label="${this.advisorMini ? 'Kanzler öffnen' : 'Kanzler einklappen'}">${CHANCELLOR}</button>
+    const news = '';
+    const urgent = list.some((x) => x.urgent);
+    if (this.advisorMini) {
+      this.advisorEl.innerHTML = `<button class="who" data-act="adv-mini" aria-label="Kanzler öffnen">${CHANCELLOR}${urgent ? '<span class="dot"></span>' : ''}</button>`;
+      return;
+    }
+    this.advisorEl.innerHTML = `<button class="icon advclose" data-act="adv-mini" aria-label="Kanzler schließen">${icon('close')}</button><button class="who" data-act="adv-mini" aria-label="Kanzler schließen">${CHANCELLOR}</button>
       <div class="txt"><b>Kanzler Wendelin${list.length > 1 ? ` · Rat ${(this.adviceIndex % list.length) + 1} von ${list.length}` : ''}</b>${news}${esc(a.text)}
       <div class="acts"><button class="${a.urgent ? 'primary' : 'gold'}" data-act="adv-go">${esc(a.action)}</button>${list.length > 1 ? '<button data-act="adv-next">Anderer Rat</button>' : ''}</div></div>`;
   }
@@ -377,12 +413,17 @@ export class Game {
   private onAdvisorClick(e: Event): void {
     const b = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
     if (!b) return;
-    if (b.dataset.act === 'adv-mini') { this.advisorMini = !this.advisorMini; this.renderAdvisor(); return; }
-    if (b.dataset.act === 'adv-next') { this.adviceIndex++; this.news = []; this.renderAdvisor(); return; }
+    if (b.dataset.act === 'adv-mini') {
+      this.advisorMini = !this.advisorMini;
+      try { localStorage.setItem('eiserne-krone:advisorClosed', this.advisorMini ? '1' : '0'); } catch { /* egal */ }
+      this.renderAdvisor();
+      return;
+    }
+    if (b.dataset.act === 'adv-next') { this.adviceIndex++; this.renderAdvisor(); return; }
     const list = advise(this.state);
     const a = list[this.adviceIndex % list.length];
     if (!a) return;
-    this.news = [];
+   
     const t = a.target;
     if (t.kind === 'endTurn') { this.endTurn('month'); return; }
     if (t.kind === 'tab') { this.setTab(t.tab); return; }
@@ -413,7 +454,10 @@ export class Game {
     this.busy = true;
     const noticeStart = this.state.notices.length;
     const before = { ...playerRealm(this.state).resources };
-    const monthName = MONTH_NAMES[this.state.turn % 12];
+    const startTurn = this.state.turn;
+    const chronStart = this.state.chronicle.length;
+    const popBefore = ownedProvinces(this.state, this.state.playerRealmId).reduce((n, p) => n + p.population, 0);
+    const stabBefore = playerRealm(this.state).stability;
     const overlay = el('div', 'busy', 'Die Zeit vergeht …');
     document.body.append(overlay);
     setTimeout(() => {
@@ -422,15 +466,8 @@ export class Game {
         if (!res.ok) toast(res.error ?? 'Nicht möglich.', true);
         else {
           void this.autosave();
-          const pid = this.state.playerRealmId;
-          const fresh = this.state.notices.slice(noticeStart).filter((n) => n.realmId === pid).map((n) => n.text);
-          const after = playerRealm(this.state).resources;
-          const names: Record<string, string> = { gold: 'Gold', food: 'Nahrung', wood: 'Holz', stone: 'Stein', iron: 'Eisen' };
-          const diff = (Object.keys(names) as Array<keyof typeof after>).filter((k) => after[k] !== before[k]).map((k) => `${names[k]} ${signed(after[k] - before[k])}`).join(', ');
-          const summary = res.months > 1 ? `${res.months} Monate sind vergangen.` : `Der ${monthName} ist vorüber.`;
-          this.news = [`${summary}${diff ? ` ${diff}.` : ''}`, ...new Set([...res.stops, ...fresh])].slice(0, 4);
           this.adviceIndex = 0;
-          this.advisorMini = false;
+          this.monthReport(startTurn, before, popBefore, stabBefore, noticeStart, chronStart);
         }
         if (this.armyId && !this.state.armies[this.armyId]) this.armyId = null;
         this.target = null;
