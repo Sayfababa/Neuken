@@ -310,3 +310,74 @@ h3::after { background: url(/assets/ui/divider.webp) right center / 100% 100% no
 .bld.bstack > span:last-child .row { justify-content: flex-start; }
 .bld.bstack > span:last-child .row > * { flex: 0 0 auto; }
 .bld.bstack > span:last-child button[data-act=upgrade], .bld.bstack > span:last-child button[data-act=cancel] { width: 100%; }
+
+/* =====================================================================================================
+   Schlichtes dunkles Erscheinungsbild (0.6.1, Wunsch Auftraggeber: „schwarz, normales Fenster, ohne Papier-Optik,
+   alles clean“). Überschreibt die Pergament-, Leder- und Metalltexturen weiter oben.
+   ===================================================================================================== */
+:root { --win: #131210; --win2: #1a1815; --edge: #2c2822; --edge2: #3b352b; }
+body { background: #0a0908; }
+#app::before { display: none; }
+.topbar { background: #0d0c0b; border-bottom: 1px solid var(--edge); box-shadow: none; }
+.nav { background: #0d0c0b; border-top: 1px solid var(--edge); box-shadow: none; }
+.nav button.sel { text-shadow: none; }
+.nav button.sel::before { width: 22px; height: 2px; top: 0; transform: none; box-shadow: none; border-radius: 1px; }
+
+/* Fenster, Dialoge, Hinweise, Kanzler: schwarz, feiner Rand, keine Texturen */
+.parch, .letter, .modal .box, .toast {
+  background: var(--win); color: var(--ink); border: 1px solid var(--edge2); border-radius: 12px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .85);
+}
+.modal { background: rgba(0, 0, 0, .78); }
+.modal .box { padding: 22px 20px 18px; }
+.parch.advisor { padding: 12px 14px; }
+.parch h2, .parch h3, .letter h2, .letter h3, .modal .box h2, .modal .box h3 { color: var(--gold-hi); text-shadow: none; }
+.modal .box h2 { padding-right: 0; }
+.parch h3::after, .letter h3::after { filter: none; }
+.parch small, .parch .muted, .letter small, .letter .muted, .modal .box small, .modal .box .muted { color: var(--ink2); }
+.modal .box .cat { color: var(--ink2); font-weight: 400; font-style: normal; letter-spacing: .04em; text-transform: uppercase; font-size: .75rem; }
+.parch .tag, .letter .tag, .modal .box .tag { color: var(--ink2); border-color: var(--edge2); background: var(--win2); border-radius: 6px; }
+.parch .pos, .modal .box .pos { color: #8fa874; }
+.parch .neg, .parch .warn, .modal .box .neg { color: #cf6f58; }
+.parch .blocker, .letter .blocker { color: #cf6f58; }
+.parch button.link, .letter button.link, .modal .box button.link { color: var(--gold-hi); }
+.modal .box .kv { max-width: 320px; }
+.modal .box .kv span { color: var(--ink); }
+.modal .box .waxseal, .modal .box .vignette, .ornament { display: none; }
+.modal .opt { border-width: 1px; }
+.modal .opt small { color: var(--ink2); }
+.modal .opt .blocker { color: #cf6f58; }
+.advisor .txt b { color: var(--gold-hi); }
+.advisor .news { color: var(--ink2); border-color: var(--edge); }
+.advisor.urgent { box-shadow: 0 0 0 1px #8a2a1a, 0 10px 28px rgba(0, 0, 0, .8); }
+.advisor .who :is(svg, img) { border-color: var(--edge2); border-radius: 8px; }
+.toast { font-weight: 500; }
+.toast.err { border-color: #8a2a1a; color: #e6a08e; box-shadow: 0 10px 28px rgba(0, 0, 0, .8); }
+.rlist .mk { color: var(--gold); }
+.rlist .k-warning, .rlist .k-war, .rlist .k-battle { color: #d98a74; font-weight: 500; }
+.rrow, .rlist li { border-color: var(--edge); }
+.chron p { border-left-color: var(--edge2); }
+h3::after { background: var(--edge); height: 1px; opacity: 1; }
+
+/* Schaltflächen: flach, ruhig */
+button { background: var(--win2); border: 1px solid var(--edge2); border-image: none; border-radius: 8px; box-shadow: none; text-shadow: none; color: #e2d5b9; }
+button:active { background: #24211d; border-image: none; transform: none; box-shadow: none; }
+button.gold, .tabs button.sel { background: #2a2418; border-color: #7d6a40; border-image: none; color: #ecd9a8; text-shadow: none; }
+button.primary { background: #5a1b15; border: 1px solid #86301f; color: #f3e3c4; box-shadow: none; text-shadow: none; }
+button:disabled { filter: none; }
+
+/* Flächen: Karten, Panel, Auswahlfenster, Kacheln */
+.card, .frame { border: 1px solid var(--edge); border-image: none; background: var(--win); border-radius: 12px; padding: 12px 14px; box-shadow: none; }
+.panel { background: #0a0908; }
+.sheet { background: #0e0d0c; border-top: 1px solid var(--edge2); box-shadow: 0 -12px 30px rgba(0, 0, 0, .75); border-radius: 14px 14px 0 0; }
+.sheet .grab { background: var(--edge2); }
+.bcard { background: var(--win); border-color: var(--edge); box-shadow: none; border-radius: 12px; }
+.bcard.hl { box-shadow: 0 0 0 1px var(--gold-hi); }
+.facts div { background: var(--win); border-color: var(--edge); border-radius: 8px; }
+.seat, .dipl { background: var(--win); border-color: var(--edge); border-radius: 12px; }
+.res button { background: var(--win); border: 1px solid var(--edge); border-radius: 8px; box-shadow: none; }
+input, select, textarea { background: var(--win); border-color: var(--edge2); border-radius: 8px; box-shadow: none; }
+.tag { border-radius: 6px; border-color: var(--edge2); background: var(--win2); }
+.list > div { border-bottom-color: var(--edge); }
+:is(svg, img).portrait { border: 1px solid var(--edge2); border-radius: 8px; box-shadow: none; }
+button.link { padding: 8px 1px; }

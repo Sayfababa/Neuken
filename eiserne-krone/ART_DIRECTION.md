@@ -38,6 +38,12 @@ License), damit das Spiel offline funktioniert. Fließtext 16 px (Einstellung �
 - Karte: stärkere Vignette, gedämpfte Reichsgrenzen, schwächere Reichsfärbung, Ortsnamen in Knochenfarbe.
 - Stadtmauern werden um den Verwaltungssitz gezeichnet (Palisade, Steinmauer mit Ecktürmen, Festungsmauer mit Turmdächern).
 
+## Umsetzung 0.6.1 (Wunsch: „schwarz, normales Fenster, ohne Papier-Optik, alles clean“)
+- Keine Pergament-, Leder- oder Metalltexturen mehr in der Oberfläche: Fenster, Dialoge, Kanzler, Hinweise und Karten sind
+  schlichte schwarze Flächen (#131210) mit feinem Rand (#2C2822/#3B352B) und runden Ecken; Text hell, Überschriften gedämpftes Gold.
+- Knöpfe flach (dunkel, Gold für Auswahl, Rot für Hauptaktion); Wachssiegel und Federzeichnungen in Dialogen ausgeblendet.
+- Gemalte Bilder (Karte, Gebäude, Truppen, Porträts, Wappen, Titelbild) bleiben. Umsetzung als letzter Block in `styles/main.css`.
+
 ## Regeln für künftige Assets
 Nur eigene oder korrekt lizenzierte Werke, Lizenz hier dokumentieren. Bilder als PNG/WebP/JPEG, Audio als MP3/WAV.
 Sprite-Atlanten für Karte, Porträts in einheitlichem Format. Animationen optional und ohne Einfluss auf die Spiellogik.

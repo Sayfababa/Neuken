@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.6.1 – 21.12.2026 – Schlichte schwarze Oberfläche (Wunsch Auftraggeber)
+- Papier-Optik entfernt: alle Fenster, Briefe, Berichte, Profile, Kanzler und Hinweise als schlichte schwarze Fenster.
+- Flache Knöpfe, ruhige Ränder, einheitliche Flächen in allen Reitern; Wachssiegel/Federzeichnungen in Dialogen entfernt.
+- Einheitliche Bildgrößen in Gebäude- und Heerlisten.
+
 ## 0.6.0 – 21.12.2026 – Düstere Optik, Stadtmauern (Rückmeldung Auftraggeber)
 - Optik deutlich düsterer und ernster: alle gemalten Bilder entsättigt und abgedunkelt (Bild-Pipeline), gedämpftes Gold,
   gealtertes dunkles Pergament mit schwarzer Tinte und blutroten Überschriften, stärkere Vignette, gedämpfte Grenzen.

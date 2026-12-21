@@ -462,7 +462,7 @@ export class Game {
       return;
     }
     this.advisorEl.innerHTML = `<button class="icon advclose" data-act="adv-mini" aria-label="Kanzler schließen">${icon('close')}</button><button class="who" data-act="adv-mini" aria-label="Kanzler schließen">${CHANCELLOR}</button>
-      <div class="txt"><b>${esc(this.advisorName())}${list.length > 1 ? ` · Rat ${(this.adviceIndex % list.length) + 1} von ${list.length}` : ''}</b>${news}${esc(a.text)}
+      <div class="txt"><b>${esc(this.advisorName())}${list.length > 1 ? ` · ${(this.adviceIndex % list.length) + 1}/${list.length}` : ''}</b>${news}${esc(a.text)}
       <div class="acts"><button class="${a.urgent ? 'primary' : 'gold'}" data-act="adv-go">${esc(a.action)}</button>${list.length > 1 ? '<button data-act="adv-next">Anderer Rat</button>' : ''}</div></div>`;
   }
 
