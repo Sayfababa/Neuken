@@ -63,6 +63,23 @@ export function checkInvariants(state: GameState): string[] {
     if (!state.realms[w.attackerId]?.alive || !state.realms[w.defenderId]?.alive) err(`Krieg ${w.id}: ungültige Partei`);
     if (w.attackerId === w.defenderId) err(`Krieg ${w.id}: gegen sich selbst`);
   }
+  // Rat und Verträge (Phase 3a)
+  for (const r of Object.values(state.realms)) {
+    if (!r.council) { err(`Reich ${r.id}: Rat fehlt`); continue; }
+    const ids = Object.values(r.council).filter((x): x is string => !!x);
+    if (new Set(ids).size !== ids.length) err(`Reich ${r.id}: eine Person bekleidet mehrere Ratsämter`);
+    for (const id of ids) if (!state.characters[id]) err(`Reich ${r.id}: Ratsmitglied ${id} fehlt`);
+    if (r.alive && ids.includes(r.rulerId)) err(`Reich ${r.id}: der Herrscher sitzt im eigenen Rat`);
+  }
+  const pairs = new Set<string>();
+  for (const t of Object.values(state.treaties ?? {})) {
+    if (!state.realms[t.a] || !state.realms[t.b] || t.a === t.b) err(`Vertrag ${t.id}: ungültige Parteien`);
+    const key = `${[t.a, t.b].sort().join('|')}|${t.type}`;
+    if (pairs.has(key)) err(`Vertrag ${t.id}: doppelt`);
+    pairs.add(key);
+    if ((t.type === 'alliance' || t.type === 'non_aggression') && Object.values(state.wars).some((w) =>
+      (w.attackerId === t.a && w.defenderId === t.b) || (w.attackerId === t.b && w.defenderId === t.a))) err(`Vertrag ${t.id}: Krieg zwischen Vertragspartnern`);
+  }
   const uids = new Set<string>();
   for (const e of state.pendingEvents) { if (uids.has(e.uid)) err(`Ereignis ${e.uid} doppelt`); uids.add(e.uid); }
   try { JSON.stringify(state); } catch { err('GameState ist nicht serialisierbar'); }

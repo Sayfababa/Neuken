@@ -65,4 +65,4 @@ export const CHANCELLOR_VECTOR = `<svg viewBox="0 0 100 110" aria-hidden="true">
   <path d="M26 39c8-5 40-5 48 0" stroke="#c9a44e" stroke-width="2" fill="none"/>
 </svg>`;
 
-export const CHANCELLOR = `<img src="${assetUrl('portraits/chancellor')}" alt="Kanzler Wendelin" style="width:46px;height:50px;object-fit:cover;border:1px solid #7a5a32;border-radius:3px;display:block">`;
+export const CHANCELLOR = `<img src="${assetUrl('portraits/chancellor')}" alt="Kanzler" style="width:46px;height:50px;object-fit:cover;border:1px solid #7a5a32;border-radius:3px;display:block">`;

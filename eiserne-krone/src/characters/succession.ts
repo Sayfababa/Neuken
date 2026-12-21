@@ -152,6 +152,7 @@ export function handleRulerDeath(state: GameState, realm: Realm, dead: Character
     const founder = nobles[0] ?? addNoble(state, realm.id, 'male');
     state.dynasties[founder.dynastyId].minor = false;
     realm.rulerId = founder.id;
+    leaveCouncils(state, founder.id);
     realm.legitimacy = HEIR_LEGITIMACY.newDynasty;
     startReign(state, founder, realm.id);
     addChronicle(state, `Das Haus ${state.dynasties[dead.dynastyId].name} erlosch in ${realm.name}. ${founder.firstName} ${state.dynasties[founder.dynastyId].name} bestieg den Thron.`, [realm.id]);
@@ -165,6 +166,7 @@ export function handleRulerDeath(state: GameState, realm: Realm, dead: Character
     if (sp?.alive && !isRulerSomewhere(state, sp.id)) sp.courtId = realm.id;
   }
   realm.rulerId = heir.id;
+  leaveCouncils(state, heir.id);
   startReign(state, heir, realm.id);
   const rel = relationText(state, heir, dead);
   let legit = realm.successionLaw === 'elective' ? HEIR_LEGITIMACY.elected : rel.legit;
@@ -183,4 +185,12 @@ export function handleRulerDeath(state: GameState, realm: Realm, dead: Character
   addNotice(state, realm.id, `${dead.firstName} ist tot. ${heir.firstName} herrscht nun über ${realm.name}.`, 'dynasty');
   updateRegency(state, realm);
   return true;
+}
+
+/** Wer den Thron besteigt, legt jedes Ratsamt nieder (auch an fremden Höfen). */
+function leaveCouncils(state: GameState, id: string): void {
+  for (const r of Object.values(state.realms)) {
+    if (!r.council) continue;
+    for (const role of Object.keys(r.council) as (keyof typeof r.council)[]) if (r.council[role] === id) r.council[role] = null;
+  }
 }

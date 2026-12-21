@@ -10,11 +10,13 @@ import { successionLine } from '../characters/succession';
 import { freeWorkers } from '../economy/labor';
 import { estimateYield, realmBalance, realmBuildings } from '../economy/production';
 import { findPath } from '../military/pathfinding';
+import { COUNCIL, COUNCIL_ORDER } from '../data/politics';
+import { councilCandidates, councillor } from '../politics/council';
 
 export type AdviceTarget =
   | { kind: 'build'; tile: number; building: BuildingType }
   | { kind: 'tile'; tile: number; armyId?: string }
-  | { kind: 'tab'; tab: 'dynasty' | 'economy' | 'war' }
+  | { kind: 'tab'; tab: 'dynasty' | 'council' | 'economy' | 'war' }
   | { kind: 'endTurn' };
 
 export interface Advice { id: string; urgent: boolean; text: string; action: string; target: AdviceTarget }
@@ -133,6 +135,15 @@ export function advise(state: GameState): Advice[] {
   if (pupil) {
     out.push({ id: 'educate', urgent: false, action: 'Zur Dynastie', target: { kind: 'tab', tab: 'dynasty' },
       text: `${pupil.firstName} ist alt genug für eine Erziehung. Bestimmt, worin ${pupil.gender === 'female' ? 'sie' : 'er'} unterwiesen wird.` });
+  }
+  // 8. Königlicher Rat
+  const empty = COUNCIL_ORDER.find((r) => !councillor(state, realm, r) && councilCandidates(state, realm, r).length);
+  if (empty) {
+    out.push({ id: 'council', urgent: false, action: 'Zum Rat', target: { kind: 'tab', tab: 'council' },
+      text: `Das Amt des ${COUNCIL[empty].gen} ist unbesetzt. Ein fähiger Kopf an dieser Stelle wirkt jeden Monat.` });
+  } else if (realm.council.chancellor && !realm.chancellorTask && Object.values(state.realms).some((r) => r.alive && r.id !== realm.id)) {
+    out.push({ id: 'chancellor-task', urgent: false, action: 'Zum Rat', target: { kind: 'tab', tab: 'council' },
+      text: 'Euer Kanzler sitzt untätig bei Hofe. Entsendet ihn an einen fremden Hof, damit er die Beziehungen pflegt.' });
   }
   out.push({ id: 'wait', urgent: false, action: 'Monat beenden', target: { kind: 'endTurn' },
     text: building ? `Die Bauleute sind am Werk (${building} ${building === 1 ? 'Auftrag' : 'Aufträge'}). Lasst die Zeit voranschreiten.` : 'Das Reich ist bestellt. Lasst die Zeit voranschreiten.' });

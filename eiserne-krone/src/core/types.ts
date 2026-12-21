@@ -23,7 +23,10 @@ export type TraitId =
 export type SuccessionLaw = 'primogeniture' | 'ultimogeniture' | 'elective';
 export type MemoryType =
   | 'inherited_throne' | 'heir_passed_over' | 'married' | 'marriage_arranged' | 'claim_appeased' | 'claim_rejected'
-  | 'exiled' | 'parent_died' | 'educated';
+  | 'exiled' | 'parent_died' | 'educated' | 'title_granted' | 'title_revoked' | 'treaty_broken';
+export type CouncilRole = 'chancellor' | 'marshal' | 'steward' | 'spymaster' | 'chaplain' | 'physician';
+export type TreatyType = 'non_aggression' | 'trade' | 'access' | 'alliance';
+export type WarGoal = 'border_conquest' | 'reconquest' | 'tribute' | 'trade_rights' | 'alliance_defense';
 export type AiPersonality = 'conqueror' | 'merchant' | 'defender' | 'diplomat';
 export type GameMode = 'conquest' | 'sandbox';
 
@@ -58,6 +61,8 @@ export interface Province {
   neutralGarrison: number;     // Aufgebot herrenloser Provinzen
   fortLevel: number;
   siege: { realmId: string; progress: number } | null;
+  /** Ansprüche früherer Eigentümer: Reich → gültig bis Runde (Grundlage für Rückeroberungskriege). */
+  claims: Record<string, number>;
 }
 
 export interface Region { id: string; name: string; provinceIds: string[] }
@@ -143,6 +148,10 @@ export interface Realm {
   /** Regent für minderjährige Herrscher (Kap. 38). */
   regentId: string | null;
   successionLaw: SuccessionLaw;
+  /** Königlicher Rat: Amt → Charakter-ID (Kap. 45). */
+  council: Record<CouncilRole, string | null>;
+  /** Auftrag des Kanzlers: Beziehungen zu diesem Reich pflegen. */
+  chancellorTask: string | null;
   capitalProvinceId: string;
   resources: Resources;
   prestige: number;
@@ -182,7 +191,9 @@ export interface War {
   id: string;
   attackerId: string;
   defenderId: string;
-  goal: 'border_conquest';
+  goal: WarGoal;
+  /** Bei Bündnisverteidigung: der Krieg, in den der Verbündete eingetreten ist. */
+  parentWarId: string | null;
   startTurn: number;
   /** Kriegsmüdigkeit je Seite 0..100 */
   weariness: Record<string, number>;
@@ -191,6 +202,9 @@ export interface War {
 }
 
 export interface Relation { opinion: number; truceUntil: number }
+
+/** Vertrag zwischen zwei Reichen (Kap. 47). endTurn null = unbefristet. */
+export interface Treaty { id: string; type: TreatyType; a: string; b: string; startTurn: number; endTurn: number | null }
 
 export interface PendingEvent {
   uid: string;
@@ -247,6 +261,7 @@ export interface GameState {
   recruitments: Record<string, RecruitOrder>;
   wars: Record<string, War>;
   relations: Record<string, Relation>; // Schlüssel "a|b" (sortiert)
+  treaties: Record<string, Treaty>;
   market: Record<Exclude<ResourceId, 'gold'>, number>; // Nachfragefaktor
   pendingEvents: PendingEvent[];
   eventCooldowns: Record<string, number>; // "realm|event" -> frühester Turn

@@ -195,3 +195,6 @@ export const EVENTS: EventDef[] = [
 
 /** Friedensangebot einer KI an den Spieler: wird nicht zufällig, sondern von der KI ausgelöst. */
 export const PEACE_OFFER_ID = 'peace_offer';
+export const TREATY_OFFER_ID = 'treaty_offer';
+/** Ereignisse, die Gesandte vorlegen (keine Zufallsereignisse) */
+export const DIPLOMATIC_EVENT_IDS = [PEACE_OFFER_ID, TREATY_OFFER_ID];

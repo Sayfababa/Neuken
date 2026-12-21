@@ -22,6 +22,7 @@ export interface SimMetrics {
   realms: Array<{ name: string; alive: boolean; provinces: number; population: number; soldiers: number; gold: number; food: number; stability: number; shortageMonths: number }>;
   neutralLeft: number;
   foodShortageRealmMonths: number;
+  politics: { treaties: string; signed: number; broken: number; allianceWars: number; goals: string; councilFilled: string };
   characters: { alive: number; total: number; successions: number; regencies: number; marriages: number; defeated: string | null };
 }
 
@@ -63,6 +64,14 @@ export function simulate(seed: string, turns: number, shape: WorldShape = 'conti
     })),
     neutralLeft: Object.values(state.provinces).filter((p) => !p.ownerId).length,
     foodShortageRealmMonths: shortage,
+    politics: {
+      treaties: Object.values(state.treaties).map((t) => t.type.slice(0, 3)).sort().join(','),
+      signed: state.chronicle.filter((e) => e.text.includes(' schlossen einen ')).length,
+      broken: state.chronicle.filter((e) => e.text.includes(' kündigte den ')).length,
+      allianceWars: state.chronicle.filter((e) => e.text.includes('Bündnis')).length,
+      goals: Object.entries(Object.values(state.wars).concat().reduce((m, w) => { m[w.goal] = (m[w.goal] ?? 0) + 1; return m; }, {} as Record<string, number>)).map(([k, v]) => `${k}:${v}`).join(','),
+      councilFilled: Object.values(state.realms).filter((r) => r.alive).map((r) => Object.values(r.council).filter(Boolean).length).join('/'),
+    },
     characters: {
       alive: Object.values(state.characters).filter((c) => c.alive).length,
       total: Object.keys(state.characters).length,

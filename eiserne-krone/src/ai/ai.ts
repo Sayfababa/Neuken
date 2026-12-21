@@ -4,9 +4,9 @@ import { buildBlocker, canAfford, issue, recruitBlocker, upgradeCost, warBlocker
 import { indexDistance } from '../core/hex';
 import { rand } from '../core/rng';
 import {
-  armySize, atWar, compareIds, monthOf, ownedProvinces, productiveProvinces, realmArmies, realmWars,
+  armySize, atWar, compareIds, getRelation, monthOf, realmsBorder, ownedProvinces, productiveProvinces, realmArmies, realmWars,
 } from '../core/queries';
-import type { AiPersonality, Army, BuildingType, GameState, Realm, SkillId, UnitType } from '../core/types';
+import type { AiPersonality, Army, BuildingType, GameState, Realm, SkillId, TreatyType, UnitType, WarGoal } from '../core/types';
 import { ageOf, governing, traitSum } from '../characters/family';
 import { checkMarriage, marriageableMember, marriageCandidates, marriageTie } from '../characters/marriage';
 import { LIFE } from '../data/dynasty';
@@ -15,7 +15,10 @@ import { freeWorkers, civilianWorkforce } from '../economy/labor';
 import { hasActiveBuilding, realmBalance, realmBuildings } from '../economy/production';
 import { quote } from '../economy/trade';
 import { findPath, pathCost } from '../military/pathfinding';
-import { enemyOf, warScore } from '../military/war';
+import { enemyOf, goalFor, warScore } from '../military/war';
+import { COUNCIL_ORDER, WAR_GOALS } from '../data/politics';
+import { councilCandidates } from '../politics/council';
+import { allies, evaluateTreaty, giftBlocker, partnerOf, strength, treatiesOf, treatyBetween, treatyBlocker } from '../politics/diplomacy';
 import { visibleTiles } from '../simulation/visibility';
 
 interface Weights { military: number; economy: number; aggression: number }
@@ -232,7 +235,9 @@ function manageDiplomacy(state: GameState, pc: Perception): void {
     const enemy = enemyOf(war, realm.id);
     const holds = Object.values(state.provinces).some((p) => p.ownerId === enemy && p.controllerId === realm.id);
     let terms: 'white' | 'cede' | null = null;
-    if (score >= 35 && holds) terms = 'cede';
+    const goal = goalFor(war, realm.id);
+    const needsLand = goal === 'border_conquest' || goal === 'reconquest';
+    if (goal !== 'alliance_defense' && score >= WAR_GOALS[goal].threshold && (holds || !needsLand)) terms = 'cede';
     else if (weary >= 45 || score <= -25) terms = 'white';
     if (!terms) continue;
     remember(state, realm, `peace:${war.id}`);
@@ -255,7 +260,78 @@ function manageDiplomacy(state: GameState, pc: Perception): void {
   if (!best || best.ratio < 1.6 / pc.w.aggression) return;
   if (realm.resources.gold < 150 || pc.avgFoodNet < 0) return;
   remember(state, realm, 'war');
-  issue(state, realm.id, { type: 'DECLARE_WAR', targetRealmId: best.id });
+  issue(state, realm.id, { type: 'DECLARE_WAR', targetRealmId: best.id, goal: chooseWarGoal(state, realm, best.id) });
+}
+
+/** Kriegsziel nach Lage und Persönlichkeit: Anspruch → Rückeroberung; Händler wollen Gold oder Handel. */
+function chooseWarGoal(state: GameState, realm: Realm, target: string): WarGoal {
+  if (!warBlocker(state, realm.id, target, 'reconquest')) return 'reconquest';
+  if (realm.personality === 'merchant') return treatyBetween(state, realm.id, target, 'trade') ? 'tribute' : 'trade_rights';
+  if (realm.personality === 'diplomat' && state.realms[target].resources.gold > 300) return 'tribute';
+  return 'border_conquest';
+}
+
+// ---------- Rat und Verträge ----------
+function manageCouncil(state: GameState, realm: Realm): void {
+  for (const role of COUNCIL_ORDER) {
+    if (realm.council[role] && state.characters[realm.council[role]!]?.alive) continue;
+    const best = councilCandidates(state, realm, role)[0];
+    if (best) issue(state, realm.id, { type: 'APPOINT_COUNCILLOR', role, characterId: best.id });
+  }
+  if (!realm.council.chancellor || (realm.chancellorTask && state.realms[realm.chancellorTask]?.alive && state.turn % 24 !== 0)) return;
+  // Kanzler pflegt das wichtigste Nachbarreich: das stärkste nicht feindliche, bei Verteidigern das gefährlichste
+  let best: { id: string; v: number } | null = null;
+  for (const other of Object.values(state.realms).sort((a, b) => compareIds(a.id, b.id))) {
+    if (!other.alive || other.id === realm.id || atWar(state, realm.id, other.id) || !realmsBorder(state, realm.id, other.id)) continue;
+    const v = strength(state, other.id) - getRelation(state, realm.id, other.id).opinion;
+    if (!best || v > best.v) best = { id: other.id, v };
+  }
+  if (best && best.id !== realm.chancellorTask) issue(state, realm.id, { type: 'SET_CHANCELLOR_TASK', targetRealmId: best.id });
+}
+
+function wantedTreaties(state: GameState, realm: Realm, other: Realm): TreatyType[] {
+  const want: TreatyType[] = [];
+  const ratio = strength(state, other.id) / Math.max(1, strength(state, realm.id));
+  const opinion = getRelation(state, realm.id, other.id).opinion;
+  const border = realmsBorder(state, realm.id, other.id);
+  if (border && ratio > 1.3 && realm.personality !== 'conqueror') want.push('non_aggression');
+  if (realm.personality === 'merchant' || (realm.personality === 'diplomat' && border)) want.push('trade');
+  if (opinion >= 25 && realm.personality !== 'conqueror' && allies(state, realm.id).length === 0) want.push('alliance');
+  if (opinion >= 10 && realm.personality === 'diplomat') want.push('non_aggression');
+  return want;
+}
+
+function manageTreaties(state: GameState, pc: Perception): void {
+  const { realm } = pc;
+  if (state.turn - memo(state, realm, 'treaty') < 6) return;
+  remember(state, realm, 'treaty');
+  const others = Object.values(state.realms).filter((o) => o.alive && o.id !== realm.id && !atWar(state, realm.id, o.id)).sort((a, b) => compareIds(a.id, b.id));
+  for (const other of others) {
+    for (const type of wantedTreaties(state, realm, other)) {
+      if (treatyBlocker(state, realm.id, other.id, type)) continue;
+      // Die KI bietet nur an, was voraussichtlich angenommen wird (der Spieler entscheidet selbst)
+      if (!other.isPlayer && !evaluateTreaty(state, realm.id, other.id, type).accept) {
+        state.aiMemory[`${realm.id}|treaty:${other.id}:${type}`] = state.turn;
+        continue;
+      }
+      if (other.isPlayer && getRelation(state, realm.id, other.id).opinion < -10) continue;
+      issue(state, realm.id, { type: 'PROPOSE_TREATY', targetRealmId: other.id, treaty: type });
+      return; // höchstens ein Angebot je Halbjahr
+    }
+  }
+  // Geschenk an einen wichtigen Nachbarn, wenn Gold übrig ist und die Beziehung knapp unter einer Schwelle liegt
+  if (realm.resources.gold > 400 && pc.goldNet > 0 && realm.personality !== 'conqueror') {
+    const target = others.find((o) => realmsBorder(state, realm.id, o.id) && getRelation(state, realm.id, o.id).opinion < 25 && !giftBlocker(state, realm.id, o.id)
+      && state.turn - (state.aiMemory[`${realm.id}|gift:${o.id}`] ?? -999) >= 12);
+    if (target) issue(state, realm.id, { type: 'SEND_GIFT', targetRealmId: target.id });
+  }
+  // Bündnisse mit verfeindeten Reichen werden gelöst
+  for (const t of treatiesOf(state, realm.id)) {
+    if (t.type === 'alliance' && getRelation(state, realm.id, partnerOf(t, realm.id)).opinion < -20) {
+      issue(state, realm.id, { type: 'CANCEL_TREATY', treatyId: t.id });
+      return;
+    }
+  }
 }
 
 // ---------- Dynastie ----------
@@ -287,6 +363,8 @@ export function runAi(state: GameState, realm: Realm): void {
   manageEconomy(state, pc);
   manageTrade(state, pc);
   manageRecruitment(state, pc);
+  manageCouncil(state, realm);
+  manageTreaties(state, pc);
   manageDiplomacy(state, pc);
   manageArmies(state, pc);
 }

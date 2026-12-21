@@ -32,7 +32,10 @@ function child(st: GameState, parent: Character, age: number, gender: 'male' | '
 function family(seed = 'fam', law: 'primogeniture' | 'ultimogeniture' | 'elective' = 'primogeniture'): GameState {
   const st = newGame(seed, { age: 45, successionLaw: law });
   const r = ruler(st);
-  for (const id of [...r.childIds]) { delete st.characters[id]; }
+  for (const id of [...r.childIds]) {
+    delete st.characters[id];
+    for (const k of Object.keys(st.realms.k1.council) as (keyof typeof st.realms.k1.council)[]) if (st.realms.k1.council[k] === id) st.realms.k1.council[k] = null;
+  }
   r.childIds = [];
   const sp = st.characters[r.spouseId!];
   sp.childIds = [];
@@ -164,7 +167,7 @@ describe('Heirat, Geburt, Erziehung', () => {
     expect(ok.blocker).toBeNull();
     expect(ok.reasons.length).toBeGreaterThan(1);
     const s2 = clone(st);
-    s2.wars.w1 = { id: 'w1', attackerId: 'k1', defenderId: 'k2', goal: 'border_conquest', startTurn: 0, weariness: {}, losses: {}, battlesWon: {} };
+    s2.wars.w1 = { id: 'w1', attackerId: 'k1', defenderId: 'k2', goal: 'border_conquest', parentWarId: null, startTurn: 0, weariness: {}, losses: {}, battlesWon: {} };
     expect(checkMarriage(s2, 'k1', son.id, princess.id).accept).toBe(false);
     if (ok.accept) {
       const rel = st.relations['k1|k2'].opinion;
@@ -177,6 +180,7 @@ describe('Heirat, Geburt, Erziehung', () => {
     const st = family('birth');
     const r = ruler(st);
     st.characters[r.spouseId!].birthTurn = st.turn - 25 * 12;
+    r.birthTurn = st.turn - 28 * 12; // junges Paar: geringes Sterberisiko im Testzeitraum
     let born = 0;
     for (let i = 0; i < 240 && born === 0; i++) { characterPhase(st); st.turn++; born = r.childIds.length; }
     expect(born).toBeGreaterThan(0);
@@ -198,6 +202,7 @@ describe('Erinnerungen, Merkmale, Ambitionen', () => {
     const r = ruler(st);
     const other = st.characters[r.spouseId!];
     other.traits = ['loyal'];
+    other.memories = [];
     addMemory(st, other, 'claim_rejected', r.id, r.id, -40, 0.5);
     expect(opinionOf(other, r.id)).toBeLessThan(0);
     expect(opinionOf(other, r.id)).toBeGreaterThanOrEqual(-21); // Groll ×0,5
@@ -234,7 +239,7 @@ describe('Spielstand-Migration', () => {
     const text = readFileSync(new URL('../fixtures/save-v1.json', import.meta.url), 'utf8');
     expect(JSON.parse(text).schemaVersion).toBe(1);
     const st = parseSave(text);
-    expect(st.schemaVersion).toBe(2);
+    expect(st.schemaVersion).toBe(3);
     expect(checkInvariants(st)).toEqual([]);
     const r = ruler(st);
     expect(r.spouseId).not.toBeNull();

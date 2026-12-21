@@ -8,7 +8,7 @@
 | `npm run build && npm run e2e` | Playwright-Durchlauf im echten Chromium auf vier Viewports |
 | `npm run sim -- 100 4 [form]` | Headless-Balancing-Simulator, nur KI, druckt Kennzahlen, Exit-Code ≠ 0 bei Invariantenfehlern |
 
-## Abdeckung (Vitest, 67 Tests)
+## Abdeckung (Vitest, 79 Tests)
 - **core**: Offset↔axial, Nachbarn (Anzahl, Symmetrie), Distanz, Pixel↔Hex, RNG-Determinismus, unabhängige Ströme,
   Serialisierbarkeit des RNG-Zustands, Wertebereiche.
 - **world**: gleicher Seed = gleiche Welt, verschiedene Seeds verschieden; je Weltform 5 Seeds: Invarianten, Provinzen
@@ -31,15 +31,23 @@
   Merkmalswirkung (Gier → Steuern); Ambition wählen/erfüllen; Migration eines echten Version-1-Spielstands; Aufräumen.
 - **advisor**: erster Rat ist ein gültiger Bauplatz, Hunger wird dringend gemeldet, Landnahme bei starkem Heer, nichts nach Niederlage.
 - **events**: jedes Ereignis hat eine Option ohne Voraussetzungen.
+- **politics** (Phase 3a): Startrat besetzt und regelkonform; Ernennungsregeln, Entlassung mit Erinnerung, Schatzmeister
+  erhöht Steuern messbar; frei werdendes Amt nach Tod; Pakt verhindert Kriegserklärung, Kündigung kostet Beziehung/Prestige;
+  Ablehnungssperre 6 Monate; Handelsgold in der Bilanz; Zugangsvertrag öffnet Gebiet; Geschenk inkl. Abschwächung;
+  KI-Vertragsangebot an den Spieler als Entscheidung; Bündnisbeistand und Ende mit dem Hauptkrieg; Tribut; Anspruch nach
+  Abtretung ermöglicht Rückeroberung; Migration 2 → 3 deterministisch und spielbar.
 - **simulation**: 5 Weltformen × 3 Seeds × 60 Runden + 1 × 100 Runden, nur KI, Invarianten nach jeder Runde.
 
-## E2E (`tests/e2e/run.mjs`, 82 Prüfungen)
+## E2E (`tests/e2e/run.mjs`, 128 Prüfungen)
+Rat-Ablauf (375×667): Reiter „Rat“ → sechs Ämter → Hofarzt ernennen → Diplomatie → Vertragsangebot mit Gründen →
+Geschenk → Kriegserklärung zeigt Kriegsziele (falls schon ein Nachbar) → kein Überlauf, Invarianten, keine Konsolenfehler.
+
 Dynastie-Ablauf (390×844): Neues Spiel mit Merkmal → Dynastie → Ambition wählen → Stammbaum → Profil → Heirat →
 Herrscher stirbt (Testschnittstelle) → Nachfolger → Monate → Invarianten → Chronik → Speichern in Platz 2 → Neuladen → Laden.
 
 Viewports 375×667, 390×844, 430×932 (Touch, Mobil-Emulation) und 1024×768 (iPad quer). Ablauf: Hauptmenü → Neues Spiel
 (Name, Geschlecht, Seed) → Karte → Tippen auf Provinz → Bauen → Rekrutieren → Marschbefehl → 8× „Nächster Monat“ mit
-Ereignisentscheidungen → Invarianten → Dynastie/Wirtschaft/Krieg ohne horizontalen Überlauf → Speichern in Platz 1 →
+Ereignisentscheidungen → Invarianten → Dynastie/Rat/Wirtschaft/Krieg ohne horizontalen Überlauf → Speichern in Platz 1 →
 Seite neu laden → Fortsetzen → gleicher Monat. Außerdem: alle Buttons ≥ 44 px, keine Konsolenfehler,
 Messung von Kartenbild-Zeichenzeit und Rundenberechnung. Screenshots in `tests/e2e/out/` (nicht versioniert).
 **Hinweis:** Das ist Browser-Emulation in Chromium, **kein Test auf einem echten iPhone/iPad**.

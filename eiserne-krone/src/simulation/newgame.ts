@@ -7,6 +7,7 @@ import type {
 import { addCharacter, addNoble, createStartFamily, randomTraits } from '../characters/create';
 import { startAmbition, suggestedAmbitions } from '../characters/lifecycle';
 import { startReign } from '../characters/succession';
+import { emptyCouncil, fillCouncil } from '../politics/council';
 import { SUCCESSION_LAWS } from '../data/dynasty';
 import { TRAITS, traitsCompatible } from '../data/traits';
 import { BALANCE, MAX_AI, RULES_VERSION, SCHEMA_VERSION, START_YEAR } from '../data/balance';
@@ -71,7 +72,7 @@ export function createNewGame(o: NewGameOptions): GameState {
     world: { width: world.size.width, height: world.size.height, mainLandmass: world.mainLandmass },
     tiles: world.tiles, regions: world.regions, provinces: world.provinces,
     realms: {}, characters: {}, dynasties: {}, buildings: {}, armies: {}, recruitments: {}, wars: {},
-    relations: {}, market: { food: 1, wood: 1, stone: 1, iron: 1 },
+    relations: {}, treaties: {}, market: { food: 1, wood: 1, stone: 1, iron: 1 },
     pendingEvents: [], eventCooldowns: {}, aiMemory: {}, chronicle: [], battles: [], notices: [], nextId: 0,
     victory: { controlMonths: 0, winnerId: null, defeated: false, continued: false, reason: null },
     statistics: { battles: 0, annexations: 0, peaceTreaties: 0, wars: 0 },
@@ -99,7 +100,7 @@ export function createNewGame(o: NewGameOptions): GameState {
     resources[k.bonus.resource] += k.bonus.amount;
     const realm: Realm = {
       id: realmId, name: k.name, templateId: k.id, color: k.color, isPlayer, alive: true,
-      rulerId: charId, regentId: null, successionLaw: isPlayer ? o.successionLaw : k.successionLaw, capitalProvinceId: start.capital, resources,
+      rulerId: charId, regentId: null, council: emptyCouncil(), chancellorTask: null, successionLaw: isPlayer ? o.successionLaw : k.successionLaw, capitalProvinceId: start.capital, resources,
       prestige: BALANCE.start.prestige, legitimacy: BALANCE.start.legitimacy, stability: BALANCE.start.stability,
       laborMode: 'balanced', personality: k.personality as AiPersonality, foodShortage: 0, shortageMonths: 0, explored: [],
     };
@@ -108,6 +109,8 @@ export function createNewGame(o: NewGameOptions): GameState {
     createStartFamily(state, ruler, realmId);
     addNoble(state, realmId, 'male');
     addNoble(state, realmId, 'female');
+    for (let n = 0; n < 4; n++) addNoble(state, realmId, n % 2 ? 'female' : 'male'); // Hofadel für den Rat
+    fillCouncil(state, realm);
     if (!isPlayer) startAmbition(state, realm, suggestedAmbitions(state, realm)[0]);
     // Gebiete und Bevölkerung
     const others = start.provinces.filter((p) => p !== start.capital);

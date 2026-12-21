@@ -2,7 +2,7 @@
 import type { Resources, Season } from '../core/types';
 
 export const START_YEAR = 1080;
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const RULES_VERSION = 1;
 
 export const WORLD_SIZES = { small: 19 } as const;

@@ -106,8 +106,10 @@ max. +20 %), ±10 % seed-basierter Zufall je Phase. Bericht nennt Gründe. Verli
 Versorgung: ≤ 2 Felder von eigenem kontrolliertem Gebiet, sonst 3 % Abnutzung und Moralverlust je Monat.
 Belagerung: Armee auf Verwaltungssitz ohne Verteidiger: 1 Monat + Befestigungsstufe → Besetzung (Kontrolle, nicht Besitz).
 Herrenlose Provinzen: Aufgebot (12 % der Bevölkerung) besiegen, Sitz 1 Monat halten → Besitz (Integration 0).
-Krieg (Kap. 31/32): Kriegsziel Grenzprovinzen; braucht gemeinsame Grenze, kein Waffenstillstand, max. 2 Kriege, kostet
-5 Stabilität. Kriegspunkte = 25 je besetzter Provinz ± 6 je gewonnener Schlacht. Frieden: ohne Bedingungen oder Abtretung
+Krieg (Kap. 31/32): Kriegsziele Grenzprovinzen erobern (5 Stabilität, Friedensschwelle 35), Rückeroberung (nur mit
+Anspruch, 0 Stabilität, 25), Tribut (3, 25; Gold 150 + 40 je Provinz, höchstens der Schatz), Handelsrechte (2, 20;
+Handelsvertrag + 50 Gold), Bündnisbeistand (automatisch, endet mit dem Hauptkrieg). Braucht gemeinsame Grenze, kein
+Waffenstillstand, kein Bündnis/Pakt mit dem Ziel, max. 2 Kriege. Abgetretene Provinzen: Anspruch des Vorbesitzers 30 Jahre. Kriegspunkte = 25 je besetzter Provinz ± 6 je gewonnener Schlacht. Frieden: ohne Bedingungen oder Abtretung
 besetzter Provinzen; Annahme mit nachvollziehbaren Gründen (Kriegspunkte, Kriegsmüdigkeit, Diplomatie). 24 Monate
 Waffenstillstand. Kriegsmüdigkeit: +2/Monat, +4 je besetzter eigener Provinz, +0,15 je Gefallenem → Stabilität.
 Integration (Kap. 33) **[teilweise]**: 0–100 %, +10/Monat, Ertrag × (0,5 + 0,5 × Integration). **Offen:** Rechte, Statthalter, Kultur.
@@ -141,9 +143,23 @@ Integration (Kap. 33) **[teilweise]**: 0–100 %, +10/Monat, Ertrag × (0,5 + 0,
   friedliche Erbfolge, mächtiges Heer) mit Fortschritt, Belohnung (Prestige, Legitimität), Vorschlag nach Persönlichkeit.
 - **Vermächtnis** (Kap. 40): **offen** (Phase 5); Beinamen entstehen bereits aus Errungenschaften.
 
-## Politik und Diplomatie (Kap. 41–50) **[offen, Phase 3/5]**
-Titel, Vasallen, Fraktionen, Gesetze, Rat, Kronenautorität, erweiterte Diplomatie, Machtgleichgewicht, Intrigen,
-Religion/Kultur gelten unverändert laut Master-Prompt (Zusammenfassung in ROADMAP.md).
+## Politik und Diplomatie (Kap. 41–50) **[teilweise: Rat, Verträge, Bündnisse – Phase 3a]**
+- **Königlicher Rat** (Kap. 45) **[umgesetzt]**: 6 Ämter (`data/politics.ts`, `politics/council.ts`) mit Charakteren des
+  eigenen Hofes (erwachsen, nicht Herrscher, ein Amt je Person). Wirkung aus der Fähigkeit: Kanzler (Diplomatie) −5…+
+  auf Verhandlungen, ohne Kanzler −3, Auftrag „Beziehungen pflegen“ +2/Monat (ab 10: +3); Marschall (Militär) +1 %
+  Kampfkraft je Punkt über 5, max. +10 %; Schatzmeister (Verwaltung) +1 % Steuern je Punkt über 5, max. +10 %;
+  Spionagemeister (Diplomatie) ab 8 Sicht +1; Hofgeistlicher (Bildung) Stabilitätsziel +0,3 je Punkt über 5, ab 10
+  Legitimität +1/Jahr; Hofarzt (Bildung) Sterblichkeit am Hof −2 % je Punkt, max. −30 %. Meinung ≤ −20 zum Herrscher:
+  halbe Wirkung. Ernennung +20, Entlassung −25 Meinung (Erinnerung). Frei werdende Ämter werden gemeldet.
+- **Verträge** (Kap. 47) **[umgesetzt]**: Nichtangriffspakt (120 Monate, Schwelle 0), Handel (120, 5; je Partner
+  6 + 1 Gold je Provinz des Partners pro Monat), Militärischer Zugang (60, 15), Verteidigungsbündnis (unbefristet, 30).
+  Bewertung: Beziehung + Kanzler + Heiratsbande (+15) + Haltung der Persönlichkeit + Furcht (Pakt, Stärke > 1,3×) +
+  gemeinsamer Feind (Bündnis +20) − Schwäche/Krieg des Anbietenden − bestehende Verbündete (−15 je) − fehlende Grenze
+  (Handel −5). Ablehnung sperrt 6 Monate. Kündigung Pakt/Bündnis: −35 Beziehung, −3 Prestige, Erinnerung.
+  Geschenk 100 Gold: +15 (+ Kanzlerbonus), innerhalb von 12 Monaten halbiert. Grundwert der Beziehung: Bündnis +25,
+  Handel +10, Heirat +10, Krieg −50; Annäherung 1 Punkt/Monat.
+- **Offen** (Phase 3b und später): Titel, Vasallen, Fraktionen, Gesetze, Kronenautorität, Machtgleichgewicht/Koalitionen,
+  Intrigen, Religion/Kultur – unverändert laut Master-Prompt (Zusammenfassung in ROADMAP.md).
 
 ## Ereignisse (Kap. 51/52) **[teilweise]**
 9 echte Ereignisse mit Bedingungen, Wahrscheinlichkeit, Abklingzeit, Optionen mit Kosten/Wirkung und Sperrgründen:

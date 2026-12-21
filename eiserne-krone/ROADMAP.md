@@ -6,7 +6,7 @@
 | 0 Fundament | Doku, GameState, Commands, RNG, Tests | ✅ |
 | 1 Vertical Slice | Menü, Neues Spiel, Hexwelt, 3 KI-Reiche, Regionen/Provinzen, 5 Ressourcen, Arbeitskräfte, 6 Wirtschaftsgebäude (+Kaserne, Amtshaus), 4 Einheiten, Rekrutierung, Bewegung, Kampf, Gebietskontrolle, Handel, Rundenwechsel, KI, Speichern/Laden, Grundoberfläche, Sieg/Niederlage | ✅ (Abnahme durch Auftraggeber offen) |
 | 2 Dynastische Identität | Charaktere, Familien, Heirat, Kinder, Stammbaum, Alterung, Tod, Erbfolge, Ambitionen, erste Erinnerungen; Navigationspunkt „Dynastie“ | ✅ (Abnahme durch Auftraggeber offen) |
-| 3 Politik & Diplomatie | Titel, Vasallen, Rat (Navigationspunkt „Rat“), Bündnisse, Kriegsziele, Verträge, Integration, Fraktionen, Gesetze | offen |
+| 3 Politik & Diplomatie | 3a: Rat (Navigationspunkt „Rat“), Bündnisse, Verträge, Kriegsziele · 3b: Titel, Vasallen, Integration, Fraktionen, Gesetze | 3a ✅, 3b offen |
 | 4 Wirtschaftliche Tiefe | regionale Wirtschaft, erweiterter Städtebau, Produktionsketten, Lager/Transport, Technologiebaum, Zeitalter, Versorgung | offen |
 | 5 Lebendige Welt | Langzeit-KI, Intrigen, Vermächtnis, Gedächtnis, Krisen, Chronik-Biografien, Gilden, Religion/Kultur | offen |
 | 6 Spielkomfort | Statthalter, Zeitautomatisierung, Tutorial, Statistiken, Schwierigkeitsgrade, weitere Siege | offen |
@@ -31,8 +31,9 @@
 | Speichern/Laden/Import/Export | serialisierbarer State | P0 | ✅ |
 | Karte (Canvas, Gesten, LOD, Nebel) | Welt | P0 | ✅ |
 | Charaktere/Dynastie/Erbfolge | Charaktermodell | P1 | ✅ |
-| Titel/Vasallen/Rat/Gesetze | Charaktere | P1 | Phase 3 |
-| Diplomatie (Bündnisse, Verträge) | Beziehungen, Krieg | P1 | Phase 3 |
+| Rat | Charaktere | P1 | ✅ |
+| Titel/Vasallen/Gesetze/Fraktionen | Charaktere, Rat | P1 | Phase 3b |
+| Diplomatie (Bündnisse, Verträge, Geschenke, Kriegsziele) | Beziehungen, Krieg | P1 | ✅ |
 | Technologie, Zeitalter | Wirtschaft | P2 | Phase 4 |
 | Produktionsketten, Transport | Wirtschaft, Wege | P2 | Phase 4 |
 | Statthalter/Automatisierung, Tutorial | stabile Kernsysteme | P2 | Phase 6 |
@@ -41,6 +42,6 @@
 
 ## Nächste konkrete Schritte
 1. Rückmeldung des Auftraggebers zu Phase 1 und 2 auf dem echten iPhone einarbeiten.
-2. Phase 3 (Politik & Diplomatie): Titelobjekte (Graf/Herzog/König) mit Erbgesetz je Titel, Vasallen mit Verträgen,
-   Königlicher Rat (6 Ämter mit echten Charakteren, Navigationspunkt „Rat“), Bündnisse/Nichtangriffspakte, weitere
-   Kriegsziele, Gesetze mit Gewinnern/Verlierern, Adelsfraktionen mit Warnzeichen; Besitz/Besatzung bleiben getrennt.
+2. Phase 3b: Titelobjekte (Graf/Herzog/König) mit Erbgesetz je Titel, Vasallen mit Verträgen und Loyalität,
+   Integration eroberter Provinzen, Gesetze mit Gewinnern/Verlierern, Adelsfraktionen mit Warnzeichen;
+   Besitz/Besatzung bleiben getrennt.

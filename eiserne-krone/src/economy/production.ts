@@ -2,6 +2,8 @@
 // Wird von der Rundenberechnung UND der Oberfläche genutzt (keine abweichenden UI-Formeln).
 import { armySize, productiveProvinces, realmArmies, seasonOf, ownedProvinces } from '../core/queries';
 import { effectiveSkill, governing, traitSum } from '../characters/family';
+import { councilEffects } from '../politics/council';
+import { tradeIncome } from '../politics/diplomacy';
 import { RESOURCE_IDS, type Building, type GameState, type Province, type Resources } from '../core/types';
 import { BALANCE, SEASON_PROFILES } from '../data/balance';
 import { BUILDINGS } from '../data/buildings';
@@ -76,7 +78,7 @@ export function hasActiveBuilding(state: GameState, provinceId: string, type: Bu
 export function adminFactor(state: GameState, realmId: string): number {
   const g = governing(state, state.realms[realmId]);
   const admin = effectiveSkill(g, 'administration');
-  return (1 + Math.max(-0.1, Math.min(0.15, (admin - 5) * 0.02))) * (1 + traitSum(g, 'tax'));
+  return (1 + Math.max(-0.1, Math.min(0.15, (admin - 5) * 0.02))) * (1 + traitSum(g, 'tax')) * (1 + councilEffects.tax(state, state.realms[realmId]));
 }
 
 export function provinceTax(state: GameState, p: Province, realmId: string): number {
@@ -104,6 +106,8 @@ export function realmCivilians(state: GameState, realmId: string): number {
 export interface RealmBalance {
   production: Resources;
   taxes: number;
+  /** Gold aus Handelsverträgen */
+  trade: number;
   upkeep: { buildings: number; soldiers: number };
   consumption: { civilians: number; soldiers: number };
   net: Resources;
@@ -127,9 +131,10 @@ export function realmBalance(state: GameState, realmId: string, turn = state.tur
   const civ = Math.ceil(realmCivilians(state, realmId) / BALANCE.population.civiliansPerFood);
   const sol = Math.ceil(realmSoldiers(state, realmId) / BALANCE.population.soldiersPerFood);
   const net = { ...production };
-  net.gold += taxes - buildingUpkeep - soldierUpkeep;
+  const trade = tradeIncome(state, realmId);
+  net.gold += taxes + trade - buildingUpkeep - soldierUpkeep;
   net.food -= civ + sol;
-  return { production, taxes, upkeep: { buildings: buildingUpkeep, soldiers: soldierUpkeep }, consumption: { civilians: civ, soldiers: sol }, net };
+  return { production, taxes, trade, upkeep: { buildings: buildingUpkeep, soldiers: soldierUpkeep }, consumption: { civilians: civ, soldiers: sol }, net };
 }
 
 export interface BookingResult { shortage: Resources; lost: Resources }
@@ -142,7 +147,7 @@ export function bookMonth(state: GameState, realmId: string): BookingResult {
   const lost = zeroResources();
   for (const r of RESOURCE_IDS) {
     let v = realm.resources[r] + bal.production[r];
-    if (r === 'gold') v += bal.taxes - bal.upkeep.buildings - bal.upkeep.soldiers;
+    if (r === 'gold') v += bal.taxes + bal.trade - bal.upkeep.buildings - bal.upkeep.soldiers;
     if (r === 'food') v -= bal.consumption.civilians + bal.consumption.soldiers;
     if (v < 0) { shortage[r] = -v; v = 0; }
     const limit = BALANCE.economy.storageLimit[r];

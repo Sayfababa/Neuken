@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## 0.5.0 – 21.12.2026 – Phase 3a (Königlicher Rat, Verträge, Bündnisse, Kriegsziele)
+- Königlicher Rat (Kap. 45): Kanzler, Marschall, Schatzmeister, Spionagemeister, Hofgeistlicher, Hofarzt – echte
+  Charaktere des Hofes mit messbarer Wirkung (Verhandlungen und Beziehungspflege, Kampfkraft, Steuern, Sichtweite,
+  Stabilität und Legitimität, Sterblichkeit am Hof). Illoyale Räte (Meinung ≤ −20) wirken nur halb; Ernennung und
+  Entlassung hinterlassen Erinnerungen. Stirbt ein Rat oder besteigt er einen Thron, wird das Amt frei. Hofadel wird
+  jährlich auf mindestens 6 Erwachsene aufgestockt.
+- Verträge (Kap. 47): Nichtangriffspakt (10 Jahre), Handelsvertrag (Handelsgold jeden Monat), Militärischer Zugang
+  (Durchzug durch fremdes Gebiet), Verteidigungsbündnis (unbefristet). Annahme mit nachvollziehbaren Gründen; Ablehnung
+  sperrt dieselbe Anfrage 6 Monate; Kündigung von Pakt/Bündnis kostet Beziehung, Prestige und wird nicht vergessen.
+  Geschenke (100 Gold) und Kanzlerauftrag verbessern Beziehungen; Beziehungen nähern sich monatlich einem Grundwert.
+- Bündnisse greifen: Wird ein Verbündeter angegriffen, tritt der Partner dem Krieg bei; der Bündniskrieg endet mit dem Hauptkrieg.
+- Kriegsziele (Kap. 31): Grenzprovinzen erobern, Rückeroberung (nur mit Anspruch, keine Stabilitätskosten), Tribut,
+  Handelsrechte. Abgetretene Provinzen hinterlassen dem früheren Besitzer 30 Jahre lang einen Anspruch.
+- KI: besetzt den Rat, entsendet den Kanzler, schlägt Verträge vor (auch dem Spieler – als Entscheidung), schickt
+  Geschenke, löst Bündnisse mit verfeindeten Reichen, wählt Kriegsziele nach Lage und Persönlichkeit.
+- Oberfläche: neuer Navigationspunkt „Rat“ (Ämter mit Porträt, Fähigkeit, Loyalität, Wirkung; Ernennen/Ersetzen/Entlassen;
+  Kanzlerauftrag; Diplomatie mit Beziehung, Verträgen, Vertragsangebot mit Vorschau der Gründe, Geschenk, Kündigung).
+  Kriegserklärung mit Auswahl des Kriegsziels; Friedensforderung nach Kriegsziel. Der Ratgeber spricht mit dem Namen
+  des echten Kanzlers (ohne Kanzler: Hofschreiber) und rät zu unbesetzten Ämtern. Handelsgold in der Wirtschaft.
+- Spielstand Version 3 mit Migration 2 → 3 (Rat wird nachträglich besetzt).
+
+## 0.4.0 – 20.12.2026 – Gemalte Grafik, Kanzler einklappbar, Monatsbericht
+- 96 gemalte Bilder aus den Sprite-Sheets des Auftraggebers (Gelände, Burgen, Gebäude, Heere, Symbole, Wappen, Porträts, UI).
+- Kanzler-Tipp lässt sich einklappen (rundes Porträt, roter Punkt bei dringendem Rat).
+- Monatsbericht nach jedem Monatswechsel: Ressourcen, Bevölkerung, Stabilität vorher → nachher, Meldungen, Weltgeschehen, nächster Rat.
+
 ## 0.3.0 – 20.12.2026 – Atmosphäre und Führung (Rückmeldung Auftraggeber: „unübersichtlich, nicht dark medieval, leer“)
 - Kanzler Wendelin: Ratgeber oben auf der Karte mit einem konkreten nächsten Schritt (Hunger, leere Kasse, Besatzung,
   fehlender Erbe, erster Bau, ruhende Arbeitskräfte, herrenloses Land, Ambition, Erziehung) und Sprungknopf zum Ziel;

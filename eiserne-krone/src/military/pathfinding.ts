@@ -1,6 +1,7 @@
 // A*-Wegfindung auf dem Hexagonraster mit Gelände-Bewegungskosten.
 import { indexDistance, neighborIndices } from '../core/hex';
 import { atWar } from '../core/queries';
+import { treatyBetween } from '../politics/diplomacy';
 import type { GameState } from '../core/types';
 import { TERRAIN } from '../data/terrain';
 
@@ -15,7 +16,7 @@ export function canEnter(state: GameState, realmId: string, tile: number): boole
   if (!pid) return true;
   const p = state.provinces[pid];
   if (p.ownerId === null || p.ownerId === realmId || p.controllerId === realmId) return true;
-  return atWar(state, realmId, p.ownerId) || atWar(state, realmId, p.controllerId);
+  return atWar(state, realmId, p.ownerId) || atWar(state, realmId, p.controllerId) || !!treatyBetween(state, realmId, p.ownerId, 'access');
 }
 
 export function findPath(state: GameState, realmId: string, from: number, to: number): number[] | null {

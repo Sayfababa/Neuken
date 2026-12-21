@@ -17,6 +17,8 @@ for (const shape of shapes) {
     const ch = m.characters;
     console.log(`  Charaktere lebend ${ch.alive}/gesamt ${ch.total}, Thronwechsel ${ch.successions}, Regentschaften ${ch.regencies}, Hochzeiten ${ch.marriages}${ch.defeated ? `, Ende: ${ch.defeated}` : ''}`);
     console.log(`${shape} ${m.seed} T${m.turns} ${m.msPerTurn.toFixed(1)}ms/R ${Math.round(m.saveBytes / 1024)}KB Kriege${m.wars} Schl${m.battles} Annex${m.annexations} Fried${m.peace} frei${m.neutralLeft} Mangel${m.foodShortageRealmMonths} | ${realms}`);
+    const po = m.politics;
+    console.log(`  Verträge aktiv [${po.treaties}] geschlossen ${po.signed} gekündigt ${po.broken} Bündnis-Chronik ${po.allianceWars} laufende Kriegsziele [${po.goals}] Rat ${po.councilFilled}`);
     for (const e of m.invariantErrors.slice(0, 5)) console.log('  FEHLER', e);
   }
 }

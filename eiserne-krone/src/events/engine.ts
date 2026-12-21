@@ -2,8 +2,11 @@
 import { rand } from '../core/rng';
 import { addNotice, compareIds, newId } from '../core/queries';
 import type { GameState, PendingEvent, Realm } from '../core/types';
-import { EVENTS, PEACE_OFFER_ID, type EventDef } from '../data/events';
-import { applyPeace } from '../military/war';
+import { DIPLOMATIC_EVENT_IDS, EVENTS, PEACE_OFFER_ID, TREATY_OFFER_ID, type EventDef } from '../data/events';
+import { TREATIES } from '../data/politics';
+import { applyPeace, goalFor } from '../military/war';
+import { signTreaty, treatyBlocker } from '../politics/diplomacy';
+import type { TreatyType } from '../core/types';
 
 export interface ResolvedOption { label: string; effects: string; blocker: string | null }
 export interface ResolvedEvent { uid: string; title: string; category: string; text: string; options: ResolvedOption[] }
@@ -17,12 +20,39 @@ export function describeEvent(state: GameState, ev: PendingEvent): ResolvedEvent
   if (ev.eventId === PEACE_OFFER_ID) {
     const from = state.realms[String(ev.params.from)];
     const cede = ev.params.terms === 'cede';
+    const war = state.wars[String(ev.params.warId)];
+    const goal = war ? goalFor(war, from.id) : 'border_conquest';
+    const demand: Record<string, string> = {
+      border_conquest: 'und verlangen alle von ihnen besetzten Provinzen',
+      reconquest: 'und verlangen die von ihnen beanspruchten Provinzen zurück',
+      tribute: 'und verlangen einen Tribut in Gold',
+      trade_rights: 'und verlangen Handelsrechte und 50 Gold',
+      alliance_defense: '',
+    };
+    const PAY: Record<string, string> = {
+      border_conquest: 'Besetzte Provinzen werden abgetreten', reconquest: 'Beanspruchte Provinzen werden abgetreten',
+      tribute: 'Ihr zahlt Tribut in Gold', trade_rights: 'Handelsvertrag und 50 Gold', alliance_defense: 'Alle Besetzungen enden',
+    };
     return {
       uid: ev.uid, title: 'Ein Friedensangebot', category: 'Diplomatie',
-      text: `Gesandte aus ${from.name} bieten Frieden an${cede ? ' und verlangen alle von ihnen besetzten Provinzen' : ' ohne Gebietsforderungen'}.`,
+      text: `Gesandte aus ${from.name} bieten Frieden an${cede && demand[goal] ? ' ' + demand[goal] : ' ohne Forderungen'}.`,
       options: [
-        { label: 'Frieden annehmen', effects: cede ? 'Besetzte Provinzen werden abgetreten' : 'Alle Besetzungen enden', blocker: state.wars[String(ev.params.warId)] ? null : 'Der Krieg ist bereits beendet.' },
+        { label: 'Frieden annehmen', effects: cede ? PAY[goal] : 'Alle Besetzungen enden', blocker: war ? null : 'Der Krieg ist bereits beendet.' },
         { label: 'Ablehnen und weiterkämpfen', effects: 'Der Krieg geht weiter', blocker: null },
+      ],
+    };
+  }
+  if (ev.eventId === TREATY_OFFER_ID) {
+    const from = state.realms[String(ev.params.from)];
+    const type = String(ev.params.treaty) as TreatyType;
+    const def = TREATIES[type];
+    const dur = def.months ? `für ${Math.round(def.months / 12)} Jahre` : 'auf unbestimmte Zeit';
+    return {
+      uid: ev.uid, title: `Angebot: ${def.name}`, category: 'Diplomatie',
+      text: `Gesandte aus ${from.name} bieten einen ${def.name} ${dur} an. ${def.text}`,
+      options: [
+        { label: 'Vertrag annehmen', effects: `Beziehung +${def.signOpinion}`, blocker: from.alive ? treatyBlocker(state, from.id, realm.id, type) : 'Das Reich besteht nicht mehr.' },
+        { label: 'Höflich ablehnen', effects: 'Kein Vertrag', blocker: null },
       ],
     };
   }
@@ -43,6 +73,19 @@ export function applyEventOption(state: GameState, actorId: string, uid: string,
     const war = state.wars[String(ev.params.warId)];
     if (index === 0 && war) applyPeace(state, war, String(ev.params.from), ev.params.terms as 'white' | 'cede');
     return { ok: true, info: index === 0 ? 'Frieden geschlossen.' : 'Das Angebot wurde abgelehnt.' };
+  }
+  if (ev.eventId === TREATY_OFFER_ID) {
+    if (index !== 0 && index !== 1) return { ok: false, error: 'Ungültige Wahl.' };
+    const from = String(ev.params.from);
+    const type = String(ev.params.treaty) as TreatyType;
+    if (index === 0) {
+      const block = state.realms[from]?.alive ? treatyBlocker(state, from, actorId, type) : 'Das Reich besteht nicht mehr.';
+      if (block) return { ok: false, error: block };
+    }
+    state.pendingEvents = state.pendingEvents.filter((e) => e !== ev);
+    if (index === 0) { signTreaty(state, from, actorId, type); return { ok: true, info: `${TREATIES[type].name} geschlossen.` }; }
+    state.aiMemory[`${from}|treaty:${actorId}:${type}`] = state.turn;
+    return { ok: true, info: 'Das Angebot wurde abgelehnt.' };
   }
   const def = eventDef(ev.eventId);
   const opt = def?.options[index];
@@ -72,7 +115,7 @@ function aiChoose(state: GameState, realm: Realm, ev: PendingEvent): void {
 export function eventPhase(state: GameState): void {
   for (const realm of Object.values(state.realms).sort((a, b) => compareIds(a.id, b.id))) {
     if (!realm.alive) continue;
-    if (state.pendingEvents.some((e) => e.realmId === realm.id && e.eventId !== PEACE_OFFER_ID)) continue;
+    if (state.pendingEvents.some((e) => e.realmId === realm.id && !DIPLOMATIC_EVENT_IDS.includes(e.eventId))) continue;
     for (const def of EVENTS) {
       const key = `${realm.id}|${def.id}`;
       if ((state.eventCooldowns[key] ?? -1) > state.turn) continue;
@@ -94,6 +137,14 @@ export function offerPeaceToPlayer(state: GameState, fromId: string, warId: stri
   if (state.pendingEvents.some((e) => e.eventId === PEACE_OFFER_ID && e.params.warId === warId)) return false;
   state.pendingEvents.push({ uid: newId(state, 'e'), eventId: PEACE_OFFER_ID, realmId: player, turn: state.turn, params: { from: fromId, warId, terms } });
   addNotice(state, player, `${state.realms[fromId].name} bietet Frieden an.`, 'war');
+  return true;
+}
+
+export function offerTreatyToPlayer(state: GameState, fromId: string, type: TreatyType): boolean {
+  const player = state.playerRealmId;
+  if (state.pendingEvents.some((e) => e.eventId === TREATY_OFFER_ID && e.params.from === fromId)) return false;
+  state.pendingEvents.push({ uid: newId(state, 'e'), eventId: TREATY_OFFER_ID, realmId: player, turn: state.turn, params: { from: fromId, treaty: type } });
+  addNotice(state, player, `${state.realms[fromId].name} bietet einen ${TREATIES[type].name} an.`, 'info');
   return true;
 }
 

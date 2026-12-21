@@ -6,12 +6,15 @@ import { RECRUIT_LOT, RECRUIT_MAX, UNITS } from '../data/units';
 import { allocateProvince, allocateRealm, civilianWorkforce, freeWorkers } from '../economy/labor';
 import { hasActiveBuilding, provinceBuildings, requiredWorkers, workerFactor, zeroResources } from '../economy/production';
 import { quote, type TradeGood, TRADE_GOODS } from '../economy/trade';
-import { applyEventOption, offerPeaceToPlayer } from '../events/engine';
+import { applyEventOption, offerPeaceToPlayer, offerTreatyToPlayer } from '../events/engine';
 import { disbandArmy, mergeInto } from '../military/army';
 import { findPath, canEnter } from '../military/pathfinding';
-import { applyPeace, declareWar, evaluatePeace } from '../military/war';
+import { applyPeace, declareWar, evaluatePeace, hasClaimOn } from '../military/war';
+import { appoint, councilBlocker } from '../politics/council';
+import { cancelTreaty, evaluateTreaty, giftBlocker, sendGift, signTreaty, treatyBetween, treatyBlocker } from '../politics/diplomacy';
+import { COUNCIL, TREATIES, WAR_GOALS } from '../data/politics';
 import { addChronicle, armySize, atWar, getRelation, newId, realmWars, realmsBorder } from './queries';
-import { RESOURCE_IDS, type BuildingType, type GameState, type LaborMode, type Resources, type SkillId, type UnitType } from './types';
+import { RESOURCE_IDS, type BuildingType, type GameState, type LaborMode, type Resources, type SkillId, type UnitType, type CouncilRole, type TreatyType, type WarGoal } from './types';
 import { ageOf, isAdult } from '../characters/family';
 import { checkMarriage, performMarriage } from '../characters/marriage';
 import { startAmbition } from '../characters/lifecycle';
@@ -29,13 +32,18 @@ export type CommandPayload =
   | { type: 'MOVE_ARMY'; armyId: string; targetTile: number }
   | { type: 'MERGE_ARMIES'; armyId: string; intoArmyId: string }
   | { type: 'DISBAND_ARMY'; armyId: string }
-  | { type: 'DECLARE_WAR'; targetRealmId: string }
+  | { type: 'DECLARE_WAR'; targetRealmId: string; goal?: WarGoal }
   | { type: 'PROPOSE_PEACE'; warId: string; terms: 'white' | 'cede' }
   | { type: 'TRADE_RESOURCE'; resource: TradeGood; amount: number; direction: 'buy' | 'sell' }
   | { type: 'CHOOSE_EVENT_OPTION'; eventUid: string; optionIndex: number }
   | { type: 'ARRANGE_MARRIAGE'; characterId: string; spouseId: string }
   | { type: 'SET_EDUCATION'; characterId: string; focus: SkillId }
-  | { type: 'CHOOSE_AMBITION'; ambitionId: string };
+  | { type: 'CHOOSE_AMBITION'; ambitionId: string }
+  | { type: 'APPOINT_COUNCILLOR'; role: CouncilRole; characterId: string | null }
+  | { type: 'SET_CHANCELLOR_TASK'; targetRealmId: string | null }
+  | { type: 'PROPOSE_TREATY'; targetRealmId: string; treaty: TreatyType }
+  | { type: 'CANCEL_TREATY'; treatyId: string }
+  | { type: 'SEND_GIFT'; targetRealmId: string };
 
 export type Command = CommandPayload & { id: string; actorId: string; turn: number };
 export interface CommandResult { ok: boolean; error?: string; info?: string; reasons?: string[] }
@@ -110,10 +118,14 @@ export function recruitBlocker(state: GameState, realmId: string, provinceId: st
   return null;
 }
 
-export function warBlocker(state: GameState, realmId: string, targetId: string): string | null {
+export function warBlocker(state: GameState, realmId: string, targetId: string, goal: WarGoal = 'border_conquest'): string | null {
   const t = state.realms[targetId];
   if (!t || !t.alive || targetId === realmId) return 'Ungültiges Ziel.';
   if (atWar(state, realmId, targetId)) return 'Ihr befindet euch bereits im Krieg.';
+  if (!WAR_GOALS[goal]?.declarable) return 'Dieses Kriegsziel kann nicht erklärt werden.';
+  if (treatyBetween(state, realmId, targetId, 'alliance')) return 'Ihr seid verbündet – kündigt zuerst das Bündnis.';
+  if (treatyBetween(state, realmId, targetId, 'non_aggression')) return 'Ein Nichtangriffspakt besteht – kündigt ihn zuerst.';
+  if (goal === 'reconquest' && !hasClaimOn(state, realmId, targetId)) return 'Kein Anspruch auf Provinzen dieses Reiches.';
   if (!realmsBorder(state, realmId, targetId)) return 'Kein Kriegsgrund: Die Reiche haben keine gemeinsame Grenze.';
   const rel = getRelation(state, realmId, targetId);
   if (rel.truceUntil > state.turn) return `Waffenstillstand bis Monat ${rel.truceUntil - state.turn} von jetzt.`;
@@ -221,9 +233,10 @@ function execute(state: GameState, c: Command): CommandResult {
       return { ok: true, info: `${n} Soldaten kehren in ihre Heimatprovinzen zurück.` };
     }
     case 'DECLARE_WAR': {
-      const block = warBlocker(state, c.actorId, c.targetRealmId);
+      const goal = c.goal ?? 'border_conquest';
+      const block = warBlocker(state, c.actorId, c.targetRealmId, goal);
       if (block) return fail(block);
-      declareWar(state, c.actorId, c.targetRealmId);
+      declareWar(state, c.actorId, c.targetRealmId, goal);
       return { ok: true, info: 'Der Krieg ist erklärt.' };
     }
     case 'PROPOSE_PEACE': {
@@ -287,6 +300,54 @@ function execute(state: GameState, c: Command): CommandResult {
       if (ruler.ambition) realm.prestige = Math.max(0, realm.prestige - 5);
       startAmbition(state, realm, c.ambitionId);
       return { ok: true, info: `Neue Ambition: ${ambitionById(c.ambitionId)!.name}.` };
+    }
+    case 'APPOINT_COUNCILLOR': {
+      if (!COUNCIL[c.role]) return fail('Unbekanntes Amt.');
+      if (c.characterId === null) {
+        if (!realm.council[c.role]) return fail('Das Amt ist bereits unbesetzt.');
+        appoint(state, realm, c.role, null);
+        if (c.role === 'chancellor') realm.chancellorTask = null;
+        return { ok: true, info: `Das Amt ${COUNCIL[c.role].name} ist nun unbesetzt.` };
+      }
+      const block = councilBlocker(state, realm, c.role, state.characters[c.characterId]);
+      if (block) return fail(block);
+      appoint(state, realm, c.role, c.characterId);
+      return { ok: true, info: `${state.characters[c.characterId].firstName} ist nun ${COUNCIL[c.role].name}.` };
+    }
+    case 'SET_CHANCELLOR_TASK': {
+      if (c.targetRealmId === null) { realm.chancellorTask = null; return { ok: true, info: 'Der Kanzler kehrt an den Hof zurück.' }; }
+      const t = state.realms[c.targetRealmId];
+      if (!t || !t.alive || t.id === c.actorId) return fail('Ungültiges Reich.');
+      if (!realm.council.chancellor) return fail('Ernennt zuerst einen Kanzler.');
+      realm.chancellorTask = t.id;
+      return { ok: true, info: `Der Kanzler pflegt nun die Beziehungen zu ${t.name}.` };
+    }
+    case 'PROPOSE_TREATY': {
+      const block = treatyBlocker(state, c.actorId, c.targetRealmId, c.treaty);
+      if (block) return fail(block);
+      if (state.realms[c.targetRealmId].isPlayer) {
+        return offerTreatyToPlayer(state, c.actorId, c.treaty)
+          ? { ok: true, info: 'Das Angebot wurde übermittelt.' } : fail('Ein Angebot liegt bereits vor.');
+      }
+      const ev = evaluateTreaty(state, c.actorId, c.targetRealmId, c.treaty);
+      if (!ev.accept) {
+        state.aiMemory[`${c.actorId}|treaty:${c.targetRealmId}:${c.treaty}`] = state.turn;
+        return fail(`${state.realms[c.targetRealmId].name} lehnt den ${TREATIES[c.treaty].name} ab.`, ev.reasons);
+      }
+      signTreaty(state, c.actorId, c.targetRealmId, c.treaty);
+      return { ok: true, info: `${TREATIES[c.treaty].name} geschlossen.`, reasons: ev.reasons };
+    }
+    case 'CANCEL_TREATY': {
+      const t = state.treaties[c.treatyId];
+      if (!t || (t.a !== c.actorId && t.b !== c.actorId)) return fail('Vertrag nicht gefunden.');
+      cancelTreaty(state, t, c.actorId);
+      return { ok: true, info: `Der ${TREATIES[t.type].name} ist gekündigt.` };
+    }
+    case 'SEND_GIFT': {
+      const block = giftBlocker(state, c.actorId, c.targetRealmId);
+      if (block) return fail(block);
+      const gain = sendGift(state, c.actorId, c.targetRealmId);
+      return { ok: true, info: `Das Geschenk wurde überbracht (Beziehung +${gain}).` };
     }
     default:
       return fail('Unbekannter Befehl.');

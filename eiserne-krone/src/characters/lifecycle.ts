@@ -4,6 +4,8 @@ import { addChronicle, addNotice, compareIds, monthOf } from '../core/queries';
 import type { Character, GameState, Realm } from '../core/types';
 import { AMBITIONS, ambitionById } from '../data/ambitions';
 import { LIFE } from '../data/dynasty';
+import { COUNCIL, COUNCIL_ORDER, POLITICS } from '../data/politics';
+import { councilEffects } from '../politics/council';
 import { addCharacter, addMemory, addNoble, finishEducation, pickName, randomTraits } from './create';
 import { ageOf, childrenOf, effectiveSkill, governing, isAdult, isRulerSomewhere, traitSum } from './family';
 import { handleRulerDeath, updateRegency } from './succession';
@@ -15,7 +17,8 @@ export function annualMortality(age: number): number {
 }
 
 function monthlyDeathChance(state: GameState, c: Character): number {
-  const q = annualMortality(ageOf(state, c)) * (1.5 - c.health / 200);
+  const court = c.courtId ? state.realms[c.courtId] : null;
+  const q = annualMortality(ageOf(state, c)) * (1.5 - c.health / 200) * (court?.alive ? councilEffects.mortality(state, court) : 1);
   return 1 - Math.pow(1 - Math.min(0.95, q), 1 / 12);
 }
 
@@ -27,6 +30,13 @@ export function killCharacter(state: GameState, c: Character, cause: string): vo
   const sp = c.spouseId ? state.characters[c.spouseId] : null;
   if (sp?.alive) sp.spouseId = null; // verwitwet; der Verstorbene behält den Verweis für den Stammbaum
   for (const k of childrenOf(state, c)) if (k.alive && ageOf(state, k) < 25) addMemory(state, k, 'parent_died', c.id, c.id, 15, 0.2, ['trauer']);
+  for (const realm of Object.values(state.realms).sort((a, b) => compareIds(a.id, b.id))) {
+    for (const role of COUNCIL_ORDER) {
+      if (realm.council?.[role] !== c.id) continue;
+      realm.council[role] = null;
+      if (realm.isPlayer && realm.alive) addNotice(state, realm.id, `${c.firstName}, Euer ${COUNCIL[role].name}, ist gestorben (${cause}). Das Amt ist frei.`, 'warning');
+    }
+  }
   for (const realm of Object.values(state.realms).sort((a, b) => compareIds(a.id, b.id))) {
     if (!realm.alive) continue;
     if (realm.rulerId === c.id) handleRulerDeath(state, realm, c);
@@ -101,7 +111,9 @@ function yearly(state: GameState): void {
     if (!realm.alive) continue;
     const g = governing(state, realm);
     realm.prestige += traitSum(g, 'prestigeYear');
-    realm.legitimacy = Math.min(LIFE.legitimacyCap, realm.legitimacy + traitSum(g, 'legitimacyYear') + 1);
+    realm.legitimacy = Math.min(LIFE.legitimacyCap, realm.legitimacy + traitSum(g, 'legitimacyYear') + 1 + councilEffects.legitimacyYear(state, realm));
+    const nobles = Object.values(state.characters).filter((c) => c.alive && c.courtId === realm.id && isAdult(state, c) && state.dynasties[c.dynastyId]?.minor && !isRulerSomewhere(state, c.id)).length;
+    if (nobles < POLITICS.courtNobles) addNoble(state, realm.id, nobles % 2 ? 'female' : 'male');
     // Hofadel ergänzen: mindestens je ein unverheirateter Erwachsener jedes Geschlechts
     for (const gender of ['male', 'female'] as const) {
       const pool = Object.values(state.characters).filter((c) => c.alive && c.courtId === realm.id && c.gender === gender && !c.spouseId
@@ -117,6 +129,7 @@ function pruneCharacters(state: GameState): void {
   const remove = new Set<string>();
   const referenced = new Set<string>();
   for (const c of Object.values(state.characters)) if (c.spouseId) referenced.add(c.spouseId);
+  for (const r of Object.values(state.realms)) for (const id of Object.values(r.council ?? {})) if (id) referenced.add(id);
   for (const c of Object.values(state.characters)) {
     if (referenced.has(c.id)) continue;
     if (c.alive || c.spouseId || c.childIds.length || c.reigns.length || c.fatherId || c.motherId) continue;

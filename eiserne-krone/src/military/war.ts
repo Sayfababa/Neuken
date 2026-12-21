@@ -2,7 +2,10 @@
 import {
   addChronicle, addNotice, armiesOnTile, compareIds, getRelation, newId, ownedProvinces, realmWars,
 } from '../core/queries';
-import type { GameState, Realm, War } from '../core/types';
+import type { GameState, Realm, War, WarGoal } from '../core/types';
+import { POLITICS, WAR_GOALS } from '../data/politics';
+import { councilEffects } from '../politics/council';
+import { alliesToJoin, signTreaty, treatyBetween } from '../politics/diplomacy';
 import { effectiveSkill, governing, traitSum } from '../characters/family';
 import { currentReign } from '../characters/succession';
 import { BALANCE } from '../data/balance';
@@ -16,6 +19,21 @@ export function enemyOf(war: War, realmId: string): string {
   return war.attackerId === realmId ? war.defenderId : war.attackerId;
 }
 
+/** Welches Kriegsziel kann dieser Anbietende durchsetzen? Verteidiger fordern besetzte Provinzen. */
+export function goalFor(war: War, proposerId: string): WarGoal {
+  if (war.goal === 'alliance_defense') return 'alliance_defense';
+  return war.attackerId === proposerId ? war.goal : 'border_conquest';
+}
+
+/** Provinzen des Gegners, auf die der Anbietende Anspruch hat und die er besetzt hält. */
+export function claimedOccupied(state: GameState, ownerId: string, claimant: string) {
+  return Object.values(state.provinces).filter((p) => p.ownerId === ownerId && p.controllerId === claimant && (p.claims[claimant] ?? -1) > state.turn);
+}
+
+export function hasClaimOn(state: GameState, claimant: string, ownerId: string): boolean {
+  return Object.values(state.provinces).some((p) => p.ownerId === ownerId && (p.claims[claimant] ?? -1) > state.turn);
+}
+
 export function occupiedBy(state: GameState, ownerId: string, controllerId: string): number {
   return Object.values(state.provinces).filter((p) => p.ownerId === ownerId && p.controllerId === controllerId).length;
 }
@@ -27,9 +45,9 @@ export function warScore(state: GameState, war: War, realmId: string): number {
   return Math.max(-100, Math.min(100, s));
 }
 
-export function declareWar(state: GameState, attackerId: string, defenderId: string): War {
+export function declareWar(state: GameState, attackerId: string, defenderId: string, goal: WarGoal = 'border_conquest', parentWarId: string | null = null): War {
   const war: War = {
-    id: newId(state, 'w'), attackerId, defenderId, goal: 'border_conquest', startTurn: state.turn,
+    id: newId(state, 'w'), attackerId, defenderId, goal, parentWarId, startTurn: state.turn,
     weariness: { [attackerId]: 0, [defenderId]: 0 }, losses: { [attackerId]: 0, [defenderId]: 0 },
     battlesWon: { [attackerId]: 0, [defenderId]: 0 },
   };
@@ -39,11 +57,21 @@ export function declareWar(state: GameState, attackerId: string, defenderId: str
   if (rg) rg.warsDeclared++;
   const a = state.realms[attackerId];
   const d = state.realms[defenderId];
-  a.stability = Math.max(0, a.stability - BALANCE.stability.declareWarPenalty);
+  a.stability = Math.max(0, a.stability - WAR_GOALS[goal].stability);
   getRelation(state, attackerId, defenderId).opinion -= 40;
-  addChronicle(state, `${a.name} erklärte ${d.name} den Krieg um Grenzprovinzen.`, [attackerId, defenderId]);
-  addNotice(state, defenderId, `${a.name} hat uns den Krieg erklärt!`, 'war');
+  for (const t of Object.values(state.treaties)) {
+    if ((t.a === attackerId && t.b === defenderId) || (t.a === defenderId && t.b === attackerId)) delete state.treaties[t.id];
+  }
+  if (goal === 'alliance_defense') {
+    addChronicle(state, `${a.name} trat als Verbündeter an der Seite von ${state.realms[state.wars[parentWarId!]?.defenderId ?? defenderId]?.name ?? ''} in den Krieg gegen ${d.name} ein.`, [attackerId, defenderId]);
+    addNotice(state, defenderId, `${a.name} steht seinem Verbündeten bei und erklärt uns den Krieg!`, 'war');
+    addNotice(state, attackerId, `Bündnispflicht: Wir ziehen gegen ${d.name} in den Krieg.`, 'war');
+    return war;
+  }
+  addChronicle(state, `${a.name} erklärte ${d.name} den Krieg (Kriegsziel: ${WAR_GOALS[goal].name}).`, [attackerId, defenderId]);
+  addNotice(state, defenderId, `${a.name} hat uns den Krieg erklärt! Kriegsziel: ${WAR_GOALS[goal].name}.`, 'war');
   addNotice(state, attackerId, `Wir befinden uns im Krieg mit ${d.name}.`, 'war');
+  for (const ally of alliesToJoin(state, attackerId, defenderId)) declareWar(state, ally, attackerId, 'alliance_defense', war.id);
   return war;
 }
 
@@ -54,7 +82,7 @@ export function evaluatePeace(state: GameState, war: War, proposerId: string, te
   const target = enemyOf(war, proposerId);
   const score = warScore(state, war, proposerId);
   const weary = war.weariness[target] ?? 0;
-  const dipl = effectiveSkill(governing(state, state.realms[proposerId]), 'diplomacy');
+  const dipl = effectiveSkill(governing(state, state.realms[proposerId]), 'diplomacy') + councilEffects.diplomacy(state, state.realms[proposerId]) / 2;
   const pride = traitSum(governing(state, state.realms[target]), 'peace');
   const diplBonus = Math.round((dipl - 5) * 1.5);
   const reasons: string[] = [`Kriegspunkte des Anbietenden: ${score > 0 ? '+' : ''}${score}`];
@@ -62,12 +90,16 @@ export function evaluatePeace(state: GameState, war: War, proposerId: string, te
   if (weary > 0) reasons.push(`Kriegsmüdigkeit des Empfängers: ${Math.round(weary)}`);
   if (diplBonus !== 0) reasons.push(`Diplomatie des Herrschers: ${diplBonus > 0 ? '+' : ''}${diplBonus}`);
   if (terms === 'cede') {
-    const ceded = occupiedBy(state, target, proposerId);
-    const needed = W.peaceAcceptScore;
+    const goal = goalFor(war, proposerId);
+    const needed = WAR_GOALS[goal].threshold;
     const effective = score + weary * 0.3 + diplBonus;
-    if (ceded === 0) return { accept: false, reasons: [...reasons, 'Keine besetzten Provinzen, die abgetreten werden könnten'], score: effective, needed };
+    if (goal === 'alliance_defense') return { accept: false, reasons: [...reasons, 'Im Bündnisbeistand gibt es keine eigenen Forderungen'], score: effective, needed };
+    const ceded = goal === 'reconquest' ? claimedOccupied(state, target, proposerId).length : occupiedBy(state, target, proposerId);
+    if ((goal === 'border_conquest' || goal === 'reconquest') && ceded === 0) {
+      return { accept: false, reasons: [...reasons, goal === 'reconquest' ? 'Keine beanspruchten Provinzen besetzt' : 'Keine besetzten Provinzen, die abgetreten werden könnten'], score: effective, needed };
+    }
     if (allLost) return { accept: true, reasons: [...reasons, 'Alle eigenen Provinzen sind besetzt'], score: effective, needed };
-    reasons.push(`Benötigt für Gebietsabtretung: ${needed}`);
+    reasons.push(`Benötigt für „${WAR_GOALS[goal].name}“: ${needed}`);
     return { accept: effective >= needed, reasons, score: effective, needed };
   }
   const targetScore = -score;
@@ -97,8 +129,28 @@ function sendArmiesHome(state: GameState, realmId: string): void {
 export function applyPeace(state: GameState, war: War, proposerId: string, terms: 'white' | 'cede'): void {
   const target = enemyOf(war, proposerId);
   const ceded: string[] = [];
+  const goal = goalFor(war, proposerId);
+  const claimed = new Set(claimedOccupied(state, target, proposerId).map((p) => p.id));
+  const takesLand = terms === 'cede' && (goal === 'border_conquest' || goal === 'reconquest');
+  let extra = '';
+  if (terms === 'cede' && goal === 'tribute') {
+    const t = state.realms[target];
+    const gold = Math.min(t.resources.gold, 150 + 40 * ownedProvinces(state, target).length);
+    t.resources.gold -= gold;
+    state.realms[proposerId].resources.gold += gold;
+    extra = ` und zahlte ${gold} Gold Tribut`;
+  }
+  if (terms === 'cede' && goal === 'trade_rights') {
+    const t = state.realms[target];
+    const gold = Math.min(t.resources.gold, 50);
+    t.resources.gold -= gold;
+    state.realms[proposerId].resources.gold += gold;
+    delete state.wars[war.id];
+    if (!treatyBetween(state, proposerId, target, 'trade')) signTreaty(state, proposerId, target, 'trade');
+    extra = ' und gewährte Handelsrechte';
+  }
   for (const p of Object.values(state.provinces).sort((a, b) => compareIds(a.id, b.id))) {
-    if (terms === 'cede' && p.ownerId === target && p.controllerId === proposerId) {
+    if (takesLand && p.ownerId === target && p.controllerId === proposerId && (goal !== 'reconquest' || claimed.has(p.id))) {
       transferProvince(state, p.id, proposerId);
       ceded.push(p.name);
       continue;
@@ -109,6 +161,18 @@ export function applyPeace(state: GameState, war: War, proposerId: string, terms
     if (p.siege && (p.siege.realmId === target || p.siege.realmId === proposerId)) p.siege = null;
   }
   delete state.wars[war.id];
+  // Bündniskriege enden mit dem Hauptkrieg
+  for (const w of Object.values(state.wars).sort((a, b) => compareIds(a.id, b.id))) {
+    if (w.parentWarId !== war.id) continue;
+    delete state.wars[w.id];
+    getRelation(state, w.attackerId, w.defenderId).truceUntil = state.turn + W.truceMonths;
+    for (const p of Object.values(state.provinces)) {
+      if ((p.ownerId === w.attackerId && p.controllerId === w.defenderId) || (p.ownerId === w.defenderId && p.controllerId === w.attackerId)) p.controllerId = p.ownerId;
+    }
+    addChronicle(state, `Mit dem Frieden endete auch der Bündniskrieg zwischen ${state.realms[w.attackerId].name} und ${state.realms[w.defenderId].name}.`, [w.attackerId, w.defenderId]);
+    sendArmiesHome(state, w.attackerId);
+    sendArmiesHome(state, w.defenderId);
+  }
   const rel = getRelation(state, war.attackerId, war.defenderId);
   rel.truceUntil = state.turn + W.truceMonths;
   rel.opinion += 20;
@@ -116,9 +180,9 @@ export function applyPeace(state: GameState, war: War, proposerId: string, terms
   for (const r of [war.attackerId, war.defenderId]) { const rg = currentReign(state, r); if (rg) rg.peaces++; }
   const pa = state.realms[proposerId];
   const ta = state.realms[target];
-  addChronicle(state, terms === 'cede' && ceded.length
-    ? `${ta.name} schloss Frieden mit ${pa.name} und trat ${ceded.join(', ')} ab.`
-    : `${pa.name} und ${ta.name} schlossen Frieden ohne Gebietsänderungen.`, [proposerId, target]);
+  addChronicle(state, terms === 'cede' && (ceded.length || extra)
+    ? `${ta.name} schloss Frieden mit ${pa.name}${ceded.length ? ` und trat ${ceded.join(', ')} ab` : ''}${extra}.`
+    : `${pa.name} und ${ta.name} schlossen Frieden ohne Bedingungen.`, [proposerId, target]);
   addNotice(state, proposerId, `Frieden mit ${ta.name} geschlossen.`, 'war');
   addNotice(state, target, `Frieden mit ${pa.name} geschlossen.`, 'war');
   sendArmiesHome(state, proposerId);
@@ -134,6 +198,8 @@ export function transferProvince(state: GameState, provinceId: string, newOwner:
   if (gain) gain.provincesGained++;
   const loss = old ? currentReign(state, old) : undefined;
   if (loss) loss.provincesLost++;
+  if (old) p.claims[old] = state.turn + POLITICS.claimYears * 12;
+  delete p.claims[newOwner];
   p.ownerId = newOwner;
   p.controllerId = newOwner;
   p.integration = Math.min(p.integration, 20);
@@ -165,6 +231,9 @@ function eliminate(state: GameState, realm: Realm): void {
     if (r.realmId === realm.id) { state.provinces[r.provinceId].drafted = Math.max(0, state.provinces[r.provinceId].drafted - r.count); delete state.recruitments[r.id]; }
   }
   for (const w of realmWars(state, realm.id)) delete state.wars[w.id];
+  for (const t of Object.values(state.treaties)) if (t.a === realm.id || t.b === realm.id) delete state.treaties[t.id];
+  for (const r of Object.values(state.realms)) if (r.chancellorTask === realm.id) r.chancellorTask = null;
+  for (const p of Object.values(state.provinces)) delete p.claims[realm.id];
   for (const p of Object.values(state.provinces)) {
     if (p.controllerId === realm.id) p.controllerId = p.ownerId;
     if (p.siege?.realmId === realm.id) p.siege = null;

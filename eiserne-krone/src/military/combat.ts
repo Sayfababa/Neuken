@@ -2,6 +2,7 @@
 import { rand } from '../core/rng';
 import { newId } from '../core/queries';
 import { effectiveSkill, governing, traitSum } from '../characters/family';
+import { councilEffects } from '../politics/council';
 import type { Army, BattleReport, GameState, UnitType } from '../core/types';
 import { BALANCE } from '../data/balance';
 import { TERRAIN } from '../data/terrain';
@@ -22,7 +23,7 @@ export function commandFactor(state: GameState, realmId: string | null): number 
   if (!realmId) return 1;
   const g = governing(state, state.realms[realmId]);
   const mil = effectiveSkill(g, 'military');
-  return Math.max(0.85, Math.min(M.commandMax, 1 + (mil - 5) * M.commandPerPoint + traitSum(g, 'command')));
+  return Math.max(0.85, Math.min(M.commandMax + 0.1, 1 + (mil - 5) * M.commandPerPoint + traitSum(g, 'command') + councilEffects.command(state, state.realms[realmId])));
 }
 
 function total(u: Record<UnitType, number>): number {

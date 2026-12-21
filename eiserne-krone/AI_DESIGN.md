@@ -36,6 +36,20 @@ Stärke (sichtbare Truppen, mindestens 15 je Provinz), Gold ≥ 150 und Nahrungs
 Friedensangebot: Abtretung bei Kriegspunkten ≥ 35 und gehaltenen Provinzen; ohne Bedingungen bei Kriegsmüdigkeit ≥ 45
 oder Kriegspunkten ≤ −25. Angebote an den Spieler erscheinen als Entscheidung.
 
+Kriegsziel (Phase 3a): Rückeroberung, wenn ein Anspruch besteht; Händler fordern Handelsrechte (bzw. Tribut, wenn schon
+Handel besteht); Diplomaten Tribut von reichen Gegnern; sonst Grenzprovinzen. Abtretung/Forderung, sobald die
+Kriegspunkte die Friedensschwelle des Ziels erreichen (Landforderungen nur mit besetzten Provinzen).
+
+## Rat und Diplomatie (Phase 3a)
+- Leere Ratssitze werden sofort mit dem fähigsten Kandidaten besetzt (gleicher Command wie beim Spieler).
+- Kanzlerauftrag: das stärkste nicht feindliche Nachbarreich mit der schlechtesten Beziehung; Überprüfung alle 2 Jahre.
+- Verträge höchstens ein Angebot je Halbjahr: Pakt mit stärkeren Nachbarn (> 1,3×, nicht Eroberer; Diplomaten ab
+  Beziehung 10), Handel (Händler; Diplomaten mit Nachbarn), Bündnis ab Beziehung 25, solange noch kein Verbündeter
+  besteht (nicht Eroberer). Anderen KI-Reichen wird nur angeboten, was sie annehmen würden; dem Spieler wird es als
+  Entscheidung vorgelegt (nicht bei Beziehung < −10).
+- Geschenk an einen Nachbarn mit Beziehung < 25, wenn Gold > 400 und Goldsaldo positiv (nicht Eroberer, höchstens jährlich).
+- Bündnis wird gekündigt, wenn die Beziehung unter −20 fällt.
+
 ## Dynastie (Phase 2)
 - Erziehung: Kinder 6–15 ohne Schwerpunkt erhalten ihn sofort (Eroberer/Verteidiger Militär, Händler Verwaltung,
   Diplomat Diplomatie; jedes zweite Kind Bildung).
@@ -50,5 +64,5 @@ oder Kriegspunkten ≤ −25. Angebote an den Spieler erscheinen als Entscheidun
 KI-Reiche erhalten dieselben Ereignisse und wählen die zulässige Option mit dem höchsten Gewicht (`aiWeight`).
 
 ## Offen
-Langfristige Pläne über mehrere Monate mit Ressourcenreservierung, Bündnisse/Diplomatie, Erinnerung an Fehlschläge
+Langfristige Pläne über mehrere Monate mit Ressourcenreservierung, Koalitionen gegen Übermächtige, Erinnerung an Fehlschläge
 (gescheiterte Angriffe), Bedrohungskarten, Schwierigkeitsgrade über Entscheidungsqualität, Handel zwischen Reichen.

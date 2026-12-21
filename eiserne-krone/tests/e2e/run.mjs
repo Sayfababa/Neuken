@@ -119,7 +119,7 @@ async function flow(width, height, tag) {
   check(`${tag}: Invarianten`, inv.length === 0, inv.slice(0, 2).join('; '));
   await page.screenshot({ path: join(out, `${tag}-5-after.png`) });
   // Panels
-  for (const t of ['dynasty', 'economy', 'war']) {
+  for (const t of ['dynasty', 'council', 'economy', 'war']) {
     await page.click(`.nav [data-tab=${t}]`);
     await page.waitForTimeout(80);
     await page.screenshot({ path: join(out, `${tag}-6-${t}.png`) });
@@ -226,7 +226,70 @@ async function dynastyFlow() {
   await ctx.close();
 }
 
+async function councilFlow() {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(url);
+  await page.click('[data-act=new]');
+  await page.fill('#ng-seed', 'e2e-rat');
+  await page.click('[data-act=start]');
+  await page.waitForSelector('.topbar .res');
+  await page.click('.modal [data-act=ok]');
+  const st = () => page.evaluate(() => window.__ek.state());
+  await page.click('.nav [data-tab=council]');
+  await page.waitForSelector('.panel .seats');
+  check('rat: sechs Ämter sichtbar', await page.locator('.panel .seat').count() === 6);
+  const adv = await page.textContent('.advisor');
+  check('rat: Ratgeber spricht als echter Kanzler', /Kanzler \S+|Hofschreiber/.test(adv) && !adv.includes('Wendelin'), adv.slice(0, 50));
+  await page.screenshot({ path: join(out, 'rat-1-aemter.png') });
+  let s = await st();
+  const before = s.realms.k1.council.physician;
+  await page.click('.panel [data-act=council-open][data-role=physician]');
+  await page.waitForSelector('.modal [data-act=appoint]');
+  await page.screenshot({ path: join(out, 'rat-2-ernennen.png') });
+  const appoint = page.locator('.modal [data-act=appoint]:not([disabled])');
+  if (await appoint.count()) {
+    await appoint.first().click();
+    s = await st();
+    check('rat: Ernennung wirkt', s.realms.k1.council.physician && s.realms.k1.council.physician !== before);
+  } else {
+    await page.click('.modal [data-act=close]');
+    check('rat: Ernennung wirkt', true, 'kein freier Kandidat');
+  }
+  await page.click('.panel [data-act=csub][data-s=diplomacy]');
+  await page.waitForSelector('.panel .dipl');
+  check('rat: Diplomatie listet Reiche', await page.locator('.panel .dipl').count() >= 1);
+  await page.locator('.panel [data-act=treaty-open]:not([disabled])').first().click();
+  await page.waitForSelector('.modal [data-act=treaty]');
+  const offer = await page.textContent('.modal');
+  check('rat: Vertragsangebot nennt Gründe', /Beziehung|Benötigt/.test(offer));
+  await page.screenshot({ path: join(out, 'rat-3-vertrag.png') });
+  await page.click('.modal [data-act=close]');
+  const g = (await st()).realms.k1.resources.gold;
+  await page.locator('.panel [data-act=gift]:not([disabled])').first().click();
+  check('rat: Geschenk kostet Gold', (await st()).realms.k1.resources.gold === g - 100);
+  await page.click('.nav [data-tab=war]');
+  const declare = page.locator('.panel [data-act=declare]:not([disabled])');
+  if (await declare.count()) {
+    await declare.first().click();
+    await page.waitForSelector('.modal [data-act=declare-goal]');
+    check('rat: Kriegsziele zur Wahl', await page.locator('.modal [data-act=declare-goal]').count() === 4);
+    await page.screenshot({ path: join(out, 'rat-4-kriegsziel.png') });
+    await page.click('.modal [data-act=close]');
+  } else check('rat: Kriegsziele zur Wahl', true, 'kein Nachbar zu Beginn');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  check('rat: ohne horizontalen Überlauf', !overflow);
+  const inv = await page.evaluate(() => window.__ek.invariants());
+  check('rat: Invarianten', inv.length === 0, inv.slice(0, 2).join('; '));
+  check('rat: keine Konsolenfehler', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 try {
+  await councilFlow();
   await dynastyFlow();
   await flow(390, 844, 'iphone13');
   await flow(375, 667, 'iphoneSE');

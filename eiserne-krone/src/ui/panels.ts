@@ -12,7 +12,8 @@ import { assignedWorkers, civilianWorkforce, workforce } from '../economy/labor'
 import { realmBalance, realmBuildings, buildingYield } from '../economy/production';
 import { quote, TRADE_GOODS } from '../economy/trade';
 import { armyLabel } from '../military/army';
-import { enemyOf, occupiedBy, warScore } from '../military/war';
+import { enemyOf, goalFor, occupiedBy, warScore } from '../military/war';
+import { WAR_GOAL_ORDER, WAR_GOALS } from '../data/politics';
 import { stabilityTarget } from '../simulation/turn';
 import { seasonOf } from '../core/queries';
 import { esc, fmt, signed } from './dom';
@@ -26,7 +27,7 @@ export function economyPanel(st: GameState, tradeAmount: number): string {
   const realm = playerRealm(st);
   const bal = realmBalance(st, realm.id);
   const lines: Record<string, string> = {
-    gold: `Steuern +${bal.taxes} · Märkte +${bal.production.gold} · Unterhalt −${bal.upkeep.buildings + bal.upkeep.soldiers}`,
+    gold: `Steuern +${bal.taxes} · Märkte +${bal.production.gold}${bal.trade ? ` · Handelsverträge +${bal.trade}` : ''} · Unterhalt −${bal.upkeep.buildings + bal.upkeep.soldiers}`,
     food: `Ernte und Fang +${bal.production.food} · Volk und Heer essen −${bal.consumption.civilians + bal.consumption.soldiers}`,
     wood: `Holzfäller +${bal.production.wood}`, stone: `Steinbrüche +${bal.production.stone}`, iron: `Minen +${bal.production.iron}`,
   };
@@ -76,7 +77,7 @@ export function warPanel(st: GameState): string {
   const recruits = Object.values(st.recruitments).filter((r) => r.realmId === realm.id);
   const wars = realmWars(st, realm.id);
   const others = Object.values(st.realms).filter((r) => r.id !== realm.id && r.alive).sort((a, b) => compareIds(a.id, b.id));
-  return `<div class="inner"><h2>Krieg und Diplomatie</h2>
+  return `<div class="inner"><h2>Krieg</h2>
     <div class="card"><h3>Armeen</h3>${armies.length ? `<div class="list">${armies.map((a) => {
       const pid = st.tiles[a.tile].provinceId;
       return `<div class="bld"><span><b>${armySize(a)} Mann</b> in ${pid ? esc(st.provinces[pid].name) : 'der Wildnis'}<br><small>${esc(armyLabel(a))} · Moral ${Math.round(a.morale * 100)} %${a.path.length ? ` · auf dem Marsch (${a.path.length} Felder)` : ''}</small></span>
@@ -86,21 +87,25 @@ export function warPanel(st: GameState): string {
     <div class="card"><h3>Kriege</h3>${wars.length ? wars.map((w) => {
       const e = st.realms[enemyOf(w, realm.id)];
       const score = warScore(st, w, realm.id);
+      const goal = goalFor(w, realm.id);
+      const ally = w.goal === 'alliance_defense';
       return `<div class="list"><div><b>Gegen ${esc(e.name)}</b> <small>seit ${dateLabel(w.startTurn, MONTH_NAMES)}</small>
+        <br><small>Kriegsziel: <b>${WAR_GOALS[w.goal].name}</b>${w.attackerId === realm.id ? '' : ' (des Angreifers)'}${ally ? ' – endet mit dem Hauptkrieg' : ''}</small>
         <div class="kv"><span>Kriegspunkte</span><span class="${score >= 0 ? 'pos' : 'neg'}">${signed(score)}</span>
         <span>Von uns besetzt / von ihnen besetzt</span><span>${occupiedBy(st, e.id, realm.id)} / ${occupiedBy(st, realm.id, e.id)}</span>
         <span>Gefallene (wir / sie)</span><span>${Math.round(w.losses[realm.id] ?? 0)} / ${Math.round(w.losses[e.id] ?? 0)}</span>
         <span>Kriegsmüdigkeit (wir / sie)</span><span>${Math.round(w.weariness[realm.id] ?? 0)} / ${Math.round(w.weariness[e.id] ?? 0)}</span></div>
         <div class="row" style="margin-top:6px"><button data-act="peace" data-id="${w.id}" data-terms="white">Frieden ohne Bedingungen</button>
-        <button class="gold" data-act="peace" data-id="${w.id}" data-terms="cede">Besetzte Provinzen fordern</button></div></div></div>`;
+        ${goal === 'alliance_defense' ? '' : `<button class="gold" data-act="peace" data-id="${w.id}" data-terms="cede">${WAR_GOALS[goal].demand}</button>`}</div>
+        ${goal === 'alliance_defense' ? '' : `<small class="muted">Forderung „${WAR_GOALS[goal].demand}“ braucht etwa ${WAR_GOALS[goal].threshold} Kriegspunkte.</small>`}</div></div>`;
     }).join('') : '<p class="muted">Das Reich ist im Frieden.</p>'}</div>
     <div class="card"><h3>Reiche</h3><div class="list">${others.map((r) => {
-      const block = warBlocker(st, realm.id, r.id);
+      const block = WAR_GOAL_ORDER.every((g) => !WAR_GOALS[g].declarable || warBlocker(st, realm.id, r.id, g)) ? warBlocker(st, realm.id, r.id) : null;
       const rel = getRelation(st, realm.id, r.id);
       const k = kingdomById(r.templateId);
       const known = realm.explored.includes(st.provinces[r.capitalProvinceId].seatTile) || realmsBorder(st, realm.id, r.id);
       return `<div><div class="row" style="flex-wrap:nowrap">${crestSvg(k.charge, r.color)}<span><b>${esc(r.name)}</b><br><small>${known ? `${esc(rulerName(st, r))} · ${PERSONALITY_NAMES[r.personality]} · ${ownedProvinces(st, r.id).length} Provinzen` : 'Kaum Kunde über dieses Reich'} · Beziehung ${signed(rel.opinion)}${rel.truceUntil > st.turn ? ` · Waffenstillstand (${rel.truceUntil - st.turn} Mon.)` : ''}</small></span></div>
-        ${realmWars(st, realm.id).some((w) => enemyOf(w, realm.id) === r.id) ? '<p class="warn">Im Krieg</p>' : `<button data-act="declare" data-id="${r.id}" ${block ? 'disabled' : ''}>Krieg erklären</button>${block ? `<br><span class="blocker">${esc(block)}</span>` : '<br><small>Kriegsziel: Grenzprovinzen erobern. Kostet 5 Stabilität.</small>'}`}</div>`;
+        ${realmWars(st, realm.id).some((w) => enemyOf(w, realm.id) === r.id) ? '<p class="warn">Im Krieg</p>' : `<button data-act="declare" data-id="${r.id}" ${block ? 'disabled' : ''}>Krieg erklären</button>${block ? `<br><span class="blocker">${esc(block)}</span>` : '<br><small>Ihr wählt danach das Kriegsziel.</small>'}`}</div>`;
     }).join('')}</div></div>
     <div class="card"><h3>Schlachtberichte</h3>${battleReports(st)}</div></div>`;
 }

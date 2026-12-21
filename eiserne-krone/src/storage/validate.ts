@@ -8,6 +8,8 @@ import { addNoble, createStartFamily } from '../characters/create';
 import { BUILDINGS } from '../data/buildings';
 import { TERRAIN } from '../data/terrain';
 import { UNITS } from '../data/units';
+import { TREATIES, WAR_GOALS } from '../data/politics';
+import { fillCouncil } from '../politics/council';
 
 export const MAX_SAVE_BYTES = 5 * 1024 * 1024;
 
@@ -44,6 +46,17 @@ const MIGRATIONS: Record<number, (s: Raw) => void> = {
     delete s.recentCommandIds;
     s.__needsFamilies = true;
   },
+  // 2 → 3: Königlicher Rat, Verträge, Ansprüche auf Provinzen, Kriegsziele.
+  2: (s) => {
+    for (const r of Object.values(s.realms) as Raw[]) {
+      r.council = { chancellor: null, marshal: null, steward: null, spymaster: null, chaplain: null, physician: null };
+      r.chancellorTask = null;
+    }
+    for (const p of Object.values(s.provinces) as Raw[]) p.claims = {};
+    for (const w of Object.values(s.wars) as Raw[]) { w.goal = 'border_conquest'; w.parentWarId = null; }
+    s.treaties = {};
+    s.__needsCouncil = true;
+  },
 };
 
 export function migrate(raw: Raw): void {
@@ -70,7 +83,9 @@ export function parseSave(text: string): GameState {
   for (const k of req0) if (!isObj((raw as Raw)[k]) && !Array.isArray((raw as Raw)[k])) throw new Error(`Spielstand unvollständig: ${k} fehlt.`);
   migrate(raw);
   const needsFamilies = raw.__needsFamilies === true;
+  const needsCouncil = raw.__needsCouncil === true;
   delete raw.__needsFamilies;
+  delete raw.__needsCouncil;
   const req = ['tiles', 'provinces', 'realms', 'characters', 'dynasties', 'buildings', 'armies', 'recruitments', 'wars', 'relations', 'rng', 'world', 'settings'];
   for (const k of req) if (!(k in raw)) throw new Error(`Spielstand unvollständig: ${k} fehlt.`);
   const s = raw as unknown as GameState;
@@ -95,6 +110,17 @@ export function parseSave(text: string): GameState {
       addNoble(s, realm.id, 'female');
     }
   }
+  if (needsCouncil) {
+    // Hofadel aufstocken und Rat besetzen (deterministisch, nach ID sortiert)
+    for (const realm of Object.values(s.realms).sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      if (!realm.alive) continue;
+      for (let i = 0; i < 4; i++) addNoble(s, realm.id, i % 2 ? 'female' : 'male');
+      fillCouncil(s, realm);
+    }
+  }
+  if (!isObj(s.treaties)) throw new Error('Ungültige Verträge im Spielstand.');
+  for (const t of Object.values(s.treaties)) if (!TREATIES[t.type]) throw new Error('Unbekannter Vertrag im Spielstand.');
+  for (const w of Object.values(s.wars)) if (!WAR_GOALS[w.goal]) throw new Error('Unbekanntes Kriegsziel im Spielstand.');
   const errors = checkInvariants(s);
   if (errors.length) throw new Error(`Spielstand inkonsistent: ${errors[0]}`);
   return s;

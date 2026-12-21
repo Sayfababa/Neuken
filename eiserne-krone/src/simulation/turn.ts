@@ -5,6 +5,8 @@ import { BALANCE } from '../data/balance';
 import { BUILDINGS } from '../data/buildings';
 import { PEACE_OFFER_ID } from '../data/events';
 import { runAi } from '../ai/ai';
+import { councilEffects, councilUpkeep } from '../politics/council';
+import { diplomacyPhase } from '../politics/diplomacy';
 import { effectiveSkill, governing, traitSum } from '../characters/family';
 import { characterPhase, comingOfAge } from '../characters/lifecycle';
 import { currentReign, updateRegency } from '../characters/succession';
@@ -88,7 +90,7 @@ function populationPhase(state: GameState): void {
 function stabilityTarget(state: GameState, realm: Realm): number {
   const g = governing(state, realm);
   const admin = effectiveSkill(g, 'administration');
-  let t = S.base + (admin - 5) * S.perAdminPoint + (realm.legitimacy - 50) * S.legitimacyWeight - 3 + traitSum(g, 'stability');
+  let t = S.base + (admin - 5) * S.perAdminPoint + (realm.legitimacy - 50) * S.legitimacyWeight - 3 + traitSum(g, 'stability') + councilEffects.stability(state, realm);
   if (realm.regentId) t -= 3; // Regentschaft schwächt die Krone
   if (realm.foodShortage > 0) t -= S.shortagePenalty;
   for (const w of realmWars(state, realm.id)) t -= (w.weariness[realm.id] ?? 0) * S.warWearinessWeight;
@@ -100,6 +102,8 @@ export { stabilityTarget };
 /** Phase 14: Stabilität, Kriegsmüdigkeit, Märkte, verwaiste Angebote. */
 function politicsPhase(state: GameState): void {
   updateWeariness(state);
+  diplomacyPhase(state);
+  for (const text of councilUpkeep(state)) addNotice(state, state.playerRealmId, text, 'warning');
   for (const realm of sortedRealms(state)) {
     if (!realm.alive) continue;
     const t = stabilityTarget(state, realm);

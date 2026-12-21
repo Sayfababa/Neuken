@@ -17,6 +17,10 @@ import { explainStorageError, saveGame } from '../storage/saves';
 import { confirmDialog, el, esc, fmt, modal, signed, toast } from './dom';
 import { icon } from './icons';
 import { economyPanel, warPanel } from './panels';
+import { candidatesHtml, chancellorTaskHtml, councilPanel, treatyOfferHtml, warGoalHtml, type CouncilSub } from './council';
+import { councillor } from '../politics/council';
+import { COUNCIL, POLITICS, TREATIES, WAR_GOALS } from '../data/politics';
+import type { CouncilRole, TreatyType, WarGoal } from '../core/types';
 import { dynastyPanel, marriageHtml, profileHtml, type DynSub } from './dynasty';
 import { sheetHtml, type SheetTab } from './sheet';
 import { advise } from '../simulation/advisor';
@@ -26,7 +30,7 @@ import { CHANCELLOR } from './portrait';
 import { WAX_SEAL, vignetteSvg } from './vignettes';
 import type { BuildingType } from '../core/types';
 
-type Tab = 'realm' | 'dynasty' | 'economy' | 'war';
+type Tab = 'realm' | 'dynasty' | 'council' | 'economy' | 'war';
 
 export interface GameHooks { openMenu(game: Game): void }
 
@@ -36,6 +40,7 @@ export class Game {
   private hooks: GameHooks;
   readonly renderer: MapRenderer;
   private tab: Tab = 'realm';
+  private councilSub: CouncilSub = 'council';
   private tile: number | null = null;
   private armyId: string | null = null;
   private targeting = false;
@@ -88,7 +93,7 @@ export class Game {
     this.panel = el('div', 'panel');
     this.panel.hidden = true;
     wrap.append(this.advisorEl, mapbtn, modes, time, this.sheet, this.panel);
-    this.nav = el('div', 'nav', ([['realm', 'Reich'], ['dynasty', 'Dynastie'], ['economy', 'Wirtschaft'], ['war', 'Krieg']] as Array<[Tab, string]>)
+    this.nav = el('div', 'nav', ([['realm', 'Reich'], ['dynasty', 'Dynastie'], ['council', 'Rat'], ['economy', 'Wirtschaft'], ['war', 'Krieg']] as Array<[Tab, string]>)
       .map(([t, n]) => `<button data-tab="${t}">${icon(t)}<span>${n}</span></button>`).join(''));
     this.root.replaceChildren(this.top, wrap, this.nav);
     modes.addEventListener('click', (e) => {
@@ -143,7 +148,7 @@ export class Game {
       <p><b>Die Karte:</b> Tippt auf ein Feld, um es zu betrachten und dort zu bauen. Die Burgen sind die Verwaltungssitze – dort hebt Ihr Truppen aus.</p>
       <p><b>Mein Rat:</b> Oben auf der Karte stehe ich Euch bei. „Bauplatz zeigen“ führt Euch geradewegs dorthin, wo es sich lohnt.</p>
       <p><b>Die Zeit:</b> Das rote Siegel beendet den Monat. Erst dann wachsen Felder, Bauten und Heere.</p>
-      <span class="ornament"></span><p class="muted">Ergebenst, Euer Kanzler Wendelin</p>
+      <span class="ornament"></span><p class="muted">Ergebenst, Euer ${esc(this.advisorName())}</p>
       <button class="opt primary" data-act="ok" style="text-align:center">Ans Werk</button>`, (_b, close) => { close(); this.eventOpen = false; this.refresh(); }, false);
   }
 
@@ -210,6 +215,7 @@ export class Game {
     const keep = this.panel.scrollTop;
     this.panel.hidden = false;
     this.panel.innerHTML = this.tab === 'economy' ? economyPanel(this.state, this.tradeAmount) : this.tab === 'war' ? warPanel(this.state)
+      : this.tab === 'council' ? councilPanel(this.state, this.councilSub)
       : dynastyPanel(this.state, this.dynSub, this.treeZoom, this.ambitionList);
     this.panel.scrollTop = keep;
   }
@@ -303,17 +309,13 @@ export class Game {
     const b = (e.target as HTMLElement).closest('[data-act]') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     if (this.onDynastyAction(b)) return;
+    if (this.onCouncilAction(b)) return;
     switch (b.dataset.act) {
       case 'labor': this.run({ type: 'SET_LABOR_MODE', mode: b.dataset.mode as never }, true); break;
       case 'tamount': this.tradeAmount = Number(b.dataset.a); this.refresh(); break;
       case 'trade': this.run({ type: 'TRADE_RESOURCE', resource: b.dataset.g as TradeGood, amount: this.tradeAmount, direction: b.dataset.dir as 'buy' | 'sell' }); break;
       case 'peace': this.run({ type: 'PROPOSE_PEACE', warId: b.dataset.id!, terms: b.dataset.terms as 'white' | 'cede' }); break;
-      case 'declare': {
-        const id = b.dataset.id!;
-        void confirmDialog('Krieg erklären', `Wollt Ihr ${this.state.realms[id].name} wirklich den Krieg erklären? Die Stabilität sinkt um 5.`, 'Krieg erklären')
-          .then((ok) => { if (ok) this.run({ type: 'DECLARE_WAR', targetRealmId: id }); });
-        break;
-      }
+      case 'declare': this.politicsDialog(warGoalHtml(this.state, b.dataset.id!)); break;
       case 'goto-army': {
         const a = this.state.armies[b.dataset.id!];
         if (!a) break;
@@ -325,6 +327,54 @@ export class Game {
         break;
       }
     }
+  }
+
+  /** Aktionen der Rats- und Diplomatie-Ansicht. Liefert true, wenn behandelt. */
+  private onCouncilAction(b: HTMLElement): boolean {
+    const id = b.dataset.id ?? '';
+    const role = b.dataset.role as CouncilRole;
+    switch (b.dataset.act) {
+      case 'csub': this.councilSub = b.dataset.s as CouncilSub; this.panel.scrollTop = 0; this.refresh(); return true;
+      case 'council-open': this.politicsDialog(candidatesHtml(this.state, role)); return true;
+      case 'council-dismiss': {
+        const c = councillor(this.state, playerRealm(this.state), role);
+        void confirmDialog(`${COUNCIL[role].name} entlassen`, `${c?.firstName ?? 'Der Amtsträger'} wird die Entlassung nicht vergessen (Meinung ${POLITICS.dismissMemory}). Das Amt bleibt unbesetzt, bis Ihr jemanden ernennt.`, 'Entlassen')
+          .then((ok) => { if (ok) this.run({ type: 'APPOINT_COUNCILLOR', role, characterId: null }); });
+        return true;
+      }
+      case 'task-open': this.politicsDialog(chancellorTaskHtml(this.state)); return true;
+      case 'treaty-open': this.politicsDialog(treatyOfferHtml(this.state, id)); return true;
+      case 'gift': this.run({ type: 'SEND_GIFT', targetRealmId: id }); return true;
+      case 'treaty-cancel': {
+        const t = this.state.treaties[id];
+        if (!t) return true;
+        const costly = t.type === 'alliance' || t.type === 'non_aggression';
+        void confirmDialog(`${TREATIES[t.type].name} kündigen`, costly ? `Ein Bruch dieses Vertrages kostet ${-POLITICS.breakOpinion} Beziehung und ${POLITICS.breakPrestige} Prestige – und der fremde Herrscher wird es nicht vergessen.` : 'Der Vertrag endet sofort.', 'Kündigen')
+          .then((ok) => { if (ok) this.run({ type: 'CANCEL_TREATY', treatyId: id }); });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Dialoge für Ernennung, Kanzlerauftrag, Vertragsangebote und Kriegsziele. */
+  private politicsDialog(html: string): void {
+    modal(html, (b, close) => {
+      if (b instanceof HTMLButtonElement && b.disabled) return;
+      const act = b.dataset.act;
+      const id = b.dataset.id ?? '';
+      if (act === 'close') { close(); return; }
+      if (act === 'profile') { close(); this.characterDialog(profileHtml(this.state, id)); return; }
+      if (act === 'appoint') { close(); this.run({ type: 'APPOINT_COUNCILLOR', role: b.dataset.role as CouncilRole, characterId: id }); return; }
+      if (act === 'task') { close(); this.run({ type: 'SET_CHANCELLOR_TASK', targetRealmId: id || null }); return; }
+      if (act === 'treaty') { close(); this.run({ type: 'PROPOSE_TREATY', targetRealmId: id, treaty: b.dataset.type as TreatyType }); return; }
+      if (act === 'declare-goal') {
+        close();
+        const goal = b.dataset.goal as WarGoal;
+        void confirmDialog('Krieg erklären', `Wollt Ihr ${this.state.realms[id].name} wirklich den Krieg erklären? Kriegsziel: ${WAR_GOALS[goal].name}. Die Stabilität sinkt um ${WAR_GOALS[goal].stability}.`, 'Krieg erklären')
+          .then((ok) => { if (ok) this.run({ type: 'DECLARE_WAR', targetRealmId: id, goal }); });
+      }
+    });
   }
 
   /** Aktionen der Dynastie-Ansicht und ihrer Dialoge. Liefert true, wenn behandelt. */
@@ -389,6 +439,12 @@ export class Game {
   }
 
   // ---------- Kanzler ----------
+  /** Der Ratgeber spricht mit der Stimme des echten Kanzlers; ohne Kanzler berät der Hofschreiber. */
+  private advisorName(): string {
+    const c = councillor(this.state, playerRealm(this.state), 'chancellor');
+    return c ? `Kanzler ${c.firstName}` : 'Hofschreiber (kein Kanzler ernannt)';
+  }
+
   private renderAdvisor(): void {
     const portrait = window.innerWidth < 700 || window.innerHeight > window.innerWidth;
     const hide = this.tab !== 'realm' || (portrait && this.tile !== null) || this.state.victory.defeated;
@@ -406,7 +462,7 @@ export class Game {
       return;
     }
     this.advisorEl.innerHTML = `<button class="icon advclose" data-act="adv-mini" aria-label="Kanzler schließen">${icon('close')}</button><button class="who" data-act="adv-mini" aria-label="Kanzler schließen">${CHANCELLOR}</button>
-      <div class="txt"><b>Kanzler Wendelin${list.length > 1 ? ` · Rat ${(this.adviceIndex % list.length) + 1} von ${list.length}` : ''}</b>${news}${esc(a.text)}
+      <div class="txt"><b>${esc(this.advisorName())}${list.length > 1 ? ` · Rat ${(this.adviceIndex % list.length) + 1} von ${list.length}` : ''}</b>${news}${esc(a.text)}
       <div class="acts"><button class="${a.urgent ? 'primary' : 'gold'}" data-act="adv-go">${esc(a.action)}</button>${list.length > 1 ? '<button data-act="adv-next">Anderer Rat</button>' : ''}</div></div>`;
   }
 

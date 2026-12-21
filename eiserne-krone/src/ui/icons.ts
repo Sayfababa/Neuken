@@ -20,6 +20,9 @@ const P: Record<string, string> = {
   stability: '<path d="M12 3v18M5 8h14M7 8l-3 7h6zM17 8l-3 7h6z" fill="none" stroke="currentColor" stroke-width="1.4"/>',
   close: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2"/>',
   people: '<circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="16" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M14 14c3 0 6 2 6 6" fill="none" stroke="currentColor" stroke-width="1.5"/>',
+  council: '<path d="M4 20h16M6 20v-6h12v6M8 14V9a4 4 0 018 0v5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="6" r="1.4" fill="currentColor"/>',
+  scroll: '<path d="M6 4h11a2 2 0 012 2v12a2 2 0 01-2 2H8a2 2 0 01-2-2V4zM6 4a2 2 0 00-2 2v2h2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 9h7M9 12h7M9 15h5" stroke="currentColor" stroke-width="1.2"/>',
+  quill: '<path d="M19 3C11 5 7 11 6 18l2-1c1-5 4-9 9-12-3 4-5 7-6 11 5-2 8-7 8-13z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4 21l4-4" stroke="currentColor" stroke-width="1.5"/>',
   castle: '<path d="M3 21V9h3v2h2V9h3v3h2V9h3v2h2V9h3v12z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 21v-4a2 2 0 014 0v4" fill="none" stroke="currentColor" stroke-width="1.4"/>',
 };
 

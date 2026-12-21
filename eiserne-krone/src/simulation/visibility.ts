@@ -2,6 +2,7 @@
 import { neighborIndices } from '../core/hex';
 import type { GameState } from '../core/types';
 import { BALANCE } from '../data/balance';
+import { councilEffects } from '../politics/council';
 
 export function visibleTiles(state: GameState, realmId: string): Set<number> {
   const sources: number[] = [];
@@ -9,13 +10,14 @@ export function visibleTiles(state: GameState, realmId: string): Set<number> {
     if (p.ownerId === realmId || p.controllerId === realmId) sources.push(...p.tiles);
   }
   for (const a of Object.values(state.armies)) if (a.ownerId === realmId) sources.push(a.tile);
+  const radius = BALANCE.visibility.radius + (state.realms[realmId] ? councilEffects.vision(state, state.realms[realmId]) : 0);
   const dist = new Map<number, number>();
   const queue: number[] = [];
   for (const s of sources) if (!dist.has(s)) { dist.set(s, 0); queue.push(s); }
   for (let qi = 0; qi < queue.length; qi++) {
     const c = queue[qi];
     const d = dist.get(c)!;
-    if (d >= BALANCE.visibility.radius) continue;
+    if (d >= radius) continue;
     for (const j of neighborIndices(state.world, c)) {
       if (!dist.has(j)) { dist.set(j, d + 1); queue.push(j); }
     }

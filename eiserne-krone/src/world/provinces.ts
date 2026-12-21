@@ -87,7 +87,7 @@ export function generateProvinces(
     provinces[id] = {
       id, name: makePlaceName(rng, used), regionId: '', tiles: tilesOf, seatTile: s,
       ownerId: null, controllerId: null, population: 0, popRemainder: 0, drafted: 0,
-      integration: 100, neutralGarrison: 0, fortLevel: 0, siege: null,
+      integration: 100, neutralGarrison: 0, fortLevel: 0, siege: null, claims: {},
     };
   });
   // Regionen: benachbarte Provinzen zu Gruppen von bis zu vier zusammenfassen
